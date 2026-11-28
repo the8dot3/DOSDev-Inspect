@@ -68,7 +68,56 @@ void dx_hex_draw(const DX_Hex *v, int focus);
  * fit in width characters. */
 void dx_hex_status(long off, char *out, int width);
 
-/* ==== go to (GOTO.C) ================================================================ */
+/* ==== the text view (TEXTVIEW.C) ===================================================== */
+/* The file as lines of text. A line starts at the file's start or after
+ * a line feed (LF, byte 10), and holds the bytes up to and with its LF.
+ * A line longer than DX_LINE_MAX bytes is shown as several, each
+ * DX_LINE_MAX bytes from the one before (the last may be shorter). */
+#define DX_LINE_MAX 4096
+#define DX_TAB 8                       /* a tab moves to the next column that is a multiple of 8 */
+typedef struct {
+    long top;                          /* the offset where the top line starts */
+    long left;                         /* the first column shown (0: from the line's start) */
+    int r, c, h, w;                    /* the area, as in DX_Hex */
+} DX_Text;
+
+long dx_line_start(long off);          /* where the line that holds off starts */
+/* Where the line after the one starting at start starts: dx_size() if
+ * there is none. */
+long dx_line_next(long start);
+long dx_line_prev(long start);         /* where the line before starts; 0 at the first */
+void dx_text_place(DX_Text *v, int r, int c, int h, int w);
+/* Up, Down, PgUp, PgDn, Ctrl+Home, Ctrl+End move by lines; Left and
+ * Right by a column, Home back to the first; the wheel 3 lines. Returns
+ * 1 if the key was one of those. */
+int  dx_text_key(DX_Text *v, int k);
+void dx_text_go(DX_Text *v, long off); /* the line holding off at the top */
+/* 1 if the byte at off is on one of the lines in sight. */
+int  dx_text_shows(const DX_Text *v, long off);
+/* Draws the lines; the byte at mark (if it is in sight) is lit. */
+void dx_text_draw(const DX_Text *v, long mark);
+void dx_text_status(const DX_Text *v, char *out, int width);
+
+/* ==== find (FIND.C) ================================================================== */
+/* What to look for: bytes, and whether capitals are ignored (for text). */
+#define DX_FIND_MAX 64
+typedef struct {
+    unsigned char b[DX_FIND_MAX];
+    int n;                             /* how many bytes, 1 to DX_FIND_MAX */
+    int nocase;                        /* 1: 'a' finds 'A' too */
+} DX_Pattern;
+/* What Find was given: text as typed (capitals ignored), or, after a $,
+ * bytes in hex ("$4D 5A", or "$4D5A"). Returns 0, or -1 with a sentence
+ * saying what is wrong in *why. */
+int  dx_find_parse(const char *s, DX_Pattern *p, const char **why);
+/* The first place at or after from where the pattern is, going on from
+ * the file's start after its end (once). Every DX_FIND_STEP places it
+ * calls stop (if not NULL), and gives up if stop returns 1. Returns the
+ * offset, -1 if the pattern is nowhere, or -2 if it was stopped. */
+#define DX_FIND_STEP 65536L
+long dx_find(const DX_Pattern *p, long from, int (*stop)(void));
+
+/* ==== go to (GOTO.C)================================================================ */
 /* What was typed in Go to: an offset in hex ("1A0"), in decimal with a
  * # in front ("#416"), or +N and -N from the cursor ("+10", "-#16").
  * Returns 0 with the offset in *out, or -1 with a sentence saying what

@@ -58,7 +58,8 @@ static void starting(void)
     st = run(p, "");
     CHECK(st == 0 && t_inits == 1 && t_dones == 1, "DX NAME: Alt+X leaves, status 0, the screen given back");
     CHECK(!dx_is_open() && t_open_files() == fds, "...and the file is closed");
-    CHECK(t_has(0, " File ") && t_has(0, " Search ") && t_has(0, " Help "), "the menu bar: File, Search, Help");
+    CHECK(t_has(0, " File ") && t_has(0, " View ") && t_has(0, " Search ") && t_has(0, " Help "),
+          "the menu bar: File, View, Search, Help");
     CHECK(t_has(1, " D:\\PROG.EXE, 14 bytes "), "the window's title: the file and its size");
     CHECK(t_has(2, " 00000000  4D 5A 90 00 03 00 00 00  48 69 21 7F 0A FF        MZ......Hi!...  "),
           "the first row: offset, 16 bytes in two groups of 8, the characters (dots for others)");
@@ -66,7 +67,8 @@ static void starting(void)
           && t_attr(2, 15) == tk_attr[TK_A_TEXT], "the cursor on byte 0, lit in both halves");
     CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)  Byte 4D (77) 'M'  16-bit 23117  32-bit 9460301"),
           "the status row: offset, byte, the numbers that start there");
-    CHECK(t_has(24, "F3 Open") && t_has(24, "F5 Go to") && t_has(24, "Alt+X Exit"), "the key row");
+    CHECK(t_has(24, "F3 Open") && t_has(24, "F4 Text") && t_has(24, "F5 Go to") && t_has(24, "F7 Find")
+          && t_has(24, "Alt+X Exit"), "the key row");
 
     t_reset();
     run(p, "<Right><Right><Right><Down>");
@@ -164,6 +166,92 @@ static void no_file(void)
     CHECK(chdir(t_host_path("D:\\")) == 0, "(back to D:\\)");
 }
 
+static void text_and_find(void)
+{
+    static const char txt[] = "first line\r\nsecond line\r\nthird line, the end\r\n";
+    static unsigned char big[3 * DX_FIND_STEP];
+    const char *p = t_make("NOTES.TXT", txt, (long)strlen(txt));
+
+    t_reset();
+    run(p, "<F4>");
+    CHECK(t_has(2, " first line ") && t_has(3, " second line ") && t_has(4, " third line, the end "),
+          "F4: the text view, a line on each row");
+    CHECK(t_has(24, "F4 Bytes") && !t_has(24, "F4 Text"), "...the key row says F4 goes back to the bytes");
+    CHECK(t_has(TK_ROW_STATUS, "Top line at offset 0 (0)"), "...the status row: where the top line starts");
+    {
+        static char many[400];
+        int i;
+        const char *q;
+        many[0] = 0;
+        for (i = 0; i < 40; i++)       /* "line 00\r\n" ... "line 39\r\n", 9 bytes each */
+            snprintf(many + strlen(many), sizeof many - strlen(many), "line %02d\r\n", i);
+        q = t_make("LONG.TXT", many, (long)strlen(many));
+        t_reset();
+        run(q, "<Down><Right><F4>");
+        CHECK(t_has(2, " line 01 ") && t_has(TK_ROW_STATUS, "Top line at offset 9 (9)"),
+              "from byte 17 of the bytes view, F4: its line at the top");
+        t_reset();
+        run(q, "<F4><Down><Down><F4>");
+        CHECK(t_has(TK_ROW_STATUS, "Offset 12 (18)") && t_has(2, " 00000010 "),
+              "and back: the cursor at the top line's start");
+        t_reset();
+        run(q, "<F4><Ctrl-End>");
+        CHECK(t_has(21, " line 39 ") && t_has(2, " line 20 "), "Ctrl+End in the text view: the last line at the bottom");
+    }
+    t_reset();
+    run(p, "<Alt-V><Snap><Esc>");
+    CHECK(t_snap_has("Text view") && t_snap_has("F4") && t_snap_has("Fifty lines"), "the View menu");
+
+    t_reset();
+    run(p, "<F7>LINE\n");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 6 (6)"), "F7 LINE: found, capitals ignored, the cursor on it");
+    t_reset();
+    run(p, "<F7>line\n<Shift-F7><Shift-F7>");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 1F (31)"), "Shift+F7 twice: the second and third");
+    t_reset();
+    run(p, "<F7>line\n<Shift-F7><Shift-F7><Shift-F7>");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 6 (6)"), "...and again: round to the first");
+    t_reset();
+    run(p, "<F7>$0D 0A 74\n");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 17 (23)"), "F7 $0D 0A 74: bytes in hex");
+    t_reset();
+    run(p, "<F7>nowhere\n<Snap>\n");
+    CHECK(t_snap_has(" Find ") && t_snap_has("not in the file") && t_has(TK_ROW_STATUS, "Offset 0 (0)"),
+          "text that is not there: a message, and the cursor stays");
+    t_reset();
+    run(p, "<F7>$4\n<Snap>\n");
+    CHECK(t_snap_has("two hex digits"), "a half byte: a message says what is wrong");
+    t_reset();
+    run(p, "<F4><F7>third\n");
+    CHECK(t_has(4, " third line") && t_attr(4, 2) == tk_attr[TK_A_LISTSEL] && t_attr(4, 3) == tk_attr[TK_A_TEXT],
+          "in the text view, the line found is in sight, its first byte lit");
+    t_reset();
+    run(p, "<Shift-F7><Snap><Esc>");
+    CHECK(t_snap_has(" Find "), "Shift+F7 before any Find: it asks, as F7 does");
+
+    memset(big, 'x', sizeof big);
+    p = t_make("BIG.BIN", big, sizeof big);
+    t_reset();
+    t_batch = 1;
+    run(p, "<F7>nowhere\n<Esc><Snap>\n");
+    CHECK(t_snap_has("stopped"), "Esc stops a long search, and a message says so");
+    t_batch = 0;
+}
+
+static void fifty_by_menu(void)
+{
+    const char *p = t_make_fn("BIG.BIN", 70000, counting);
+    t_reset();
+    run(p, "<Alt-V>f<Ctrl-End>");
+    CHECK(t_rows == 50 && t_char(47, 79) == TK_CH_BRR && t_has(46, " 00011160 ") && column_is(2, 46, 79, TK_CH_VV),
+          "View > Fifty lines: 45 rows of bytes, all inside the frame");
+    t_reset();
+    t_rows = 25;
+    run(p, "<Alt-V>f<Alt-V>f");
+    CHECK(t_rows == 25 && t_char(23 - 1, 79) == TK_CH_BRR, "...and again: back to 25");
+    t_rows = 25;
+}
+
 void test_main(void)
 {
     puts("MAIN.C: DX on the screen");
@@ -171,4 +259,6 @@ void test_main(void)
     moving_and_going();
     fifty_lines();
     no_file();
+    text_and_find();
+    fifty_by_menu();
 }
