@@ -1,0 +1,7 @@
+# BUILD.BAT and the .TXT files have CR LF line ends, as DOS wants, in the
+# repository and in a checkout: git leaves them as they are. tk/ holds
+# TK's files byte for byte (tk/TK.SHA), so git leaves those as they are too.
+*.BAT -text
+*.TXT -text
+tk/** -text
+dist/** -text
