@@ -1,0 +1,92 @@
+# DX, the DOSDev file inspector
+
+This is DX 0.1. DX is a file inspector for DOS. It shows the bytes of
+any file: in hex beside their characters, or as lines of text. For ten
+kinds of file it also lists the fields of the file's header, colours
+them in the bytes, and names the field the cursor is on. It opens files
+for reading only, and never changes them.
+
+DX is the first program written on TK, the DOSDev Toolkit, from the
+start. It is also a course in C: `TOUR.md` takes its files one at a
+time, in the order that makes each one easy to read.
+
+## What it does
+
+- Opens a file of any size up to 2 GB less one byte, reading 4096 bytes
+  at a time. `DX NAME` opens NAME; `DX` alone shows TK's file picker.
+- The bytes view: rows of an offset, 16 bytes in hex and the same bytes
+  as characters. The status row says the byte at the cursor in hex and
+  decimal, and the 16-bit and 32-bit numbers that start there.
+- The text view (F4): the file as lines, scrolled up, down and sideways.
+- The fields panel (F2): the header's fields, for DOS programs (with a
+  DJGPP program's COFF header), BMP, PCX, GIF and PNG pictures, WAV
+  sounds, ZIP, gzip and tar archives. Text has no fields; About the file
+  counts its lines.
+- Go to (F5) an offset in hex, in decimal, or a step from the cursor.
+- Find (F7) text, with capitals ignored, or bytes in hex.
+
+`DX.TXT` is the manual. It is also inside DX: press F1.
+
+## The files
+
+| File | What it holds, and the lesson in `TOUR.md` |
+| --- | --- |
+| `DX.H` | The types and calls DX's files share |
+| `FILE.C` | Reading a large file through a small window |
+| `BYTES.C` | Numbers from bytes: little end and big end first |
+| `HEXVIEW.C` | Laying out rows of bytes; from a cursor to a cell and back |
+| `GOTO.C` | Parsing an offset: hex, decimal, relative |
+| `TEXTVIEW.C` | Finding lines in bytes; scrolling both ways |
+| `FIND.C` | Searching bytes; parsing what was typed |
+| `FORMAT.H`, `FORMAT.C` | A table of formats: structs with function pointers |
+| `FMTEXE.C`, `FMTPIC.C`, `FMTARC.C`, `FMTMISC.C` | The formats, by family |
+| `PANEL.C` | The fields panel, colouring fields in the bytes, About the file |
+| `MAIN.C` | A TK program: menus, commands, the key row, the command line |
+| `MANUAL.H` | `DX.TXT` as C strings, made by `make` |
+| `tk/` | TK's files, copied in unchanged (`SHARED.md`) |
+| `tests/` | The host tests, and the checks of the files and the package |
+| `FILES.RSP` | The list of source files, for GCC in `BUILD.BAT` and for the Makefile |
+
+## Building and testing
+
+On Linux, with DJGPP's cross compiler (`i586-pc-msdosdjgpp-gcc`) on the
+`PATH`:
+
+```
+make              # build/DX.EXE
+make test         # the host tests, and the checks of the files
+make package      # build/dx-0.1.ddev, the package for DOSDev
+make dist         # the package into dist/, with SHA256SUMS and ABOUT.md
+make clean        # removes build/
+```
+
+The Makefile works with GNU Make 4.2.1 and 4.3. `make test` needs `gcc`:
+it builds DX's files and TK's with TK's stand-in screen
+(`tk/host/TKHOST.C`) and the address and undefined-behaviour sanitizers,
+then runs them on scripted keys. `TESTING.md` lists what to check by
+hand in DOS.
+
+In DOS, with DJGPP (in the DOSDev Workbench), from this folder:
+
+```
+BUILD
+```
+
+`BUILD.BAT` makes `BUILD\DX.EXE` with the same options as the Makefile.
+It gives GCC the file names in `FILES.RSP` (`@FILES.RSP`), because a DOS
+command line holds at most 126 characters. The names are written out,
+not as `*.C`, so the build works when long file names are on.
+
+## The package
+
+`make package` makes `build/dx-0.1.ddev`, laid out as DS's package is: a
+module `dx` that puts `DX.EXE` in `E:\BIN`, the manual and licence in
+Docs, and the source in Docs > sources. `tests/package.sh` checks it.
+`dist/` holds a built copy; in DOSDev, add it with Modules > Add a
+package, then type `DX NAME` in the Workbench.
+
+## Licence
+
+DX is free software under the GNU General Public License, version 2 or
+(at your option) any later version. See `LICENSE`. TK, in `tk/`, is
+under the same licence.

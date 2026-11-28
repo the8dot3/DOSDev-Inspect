@@ -203,8 +203,9 @@ static void png_fields(DX_Fields *fs)
     unsigned long len = dx_u32be(8);
     char type[8];
     long left = dx_size() - 20;
+    int too_long = left < 0 || len > (unsigned long)left;
     dx_add(fs, 0, 8, "Signature", "89 PNG CR LF 1A LF");
-    dx_add(fs, 8, 4, "Chunk length", "%lu%s", len, left < 0 || len > (unsigned long)left ? " (more than the file holds)" : "");
+    dx_add(fs, 8, 4, "Chunk length", "%lu%s", len, too_long ? " (more than the file holds)" : "");
     dx_bytes_text(12, 4, type, sizeof type);
     dx_add(fs, 12, 4, "Chunk type", "%s", type);
     if (!dx_is(12, "IHDR")) {

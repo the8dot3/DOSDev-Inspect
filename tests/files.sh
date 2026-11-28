@@ -8,7 +8,8 @@
 #   - BUILD.BAT and the .TXT files have CR LF line ends, and BUILD.BAT's
 #     command line fits in DOS's 126 characters;
 #   - the files DOS sees have 8.3 names in capitals;
-#   - DX opens files only with "rb".
+#   - DX opens files only with "rb";
+#   - the code TOUR.md shows is still in DX's files.
 #   sh tests/files.sh [/path/to/dosdev-toolkit]      (or: make test [TK=...])
 T="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$T/.." && pwd)"; TK="$1"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -69,6 +70,16 @@ done
 # ---- read only ----------------------------------------------------------------------------
 out="$(grep -n 'fopen(' *.C | grep -v '"rb"' || true)"
 check "every fopen in DX's files opens for reading, \"rb\" (not: $out)" [ -z "$out" ]
+
+# ---- the tour's code ----------------------------------------------------------------------
+# Every line of code in TOUR.md (in ```c blocks, but "...") is a line of
+# one of DX's files, as it is.
+cat *.C *.H > "$W/code"
+awk '/^```c$/ { on = 1; next } /^```$/ { on = 0 } on && $0 !~ /^ *\.\.\.$/' TOUR.md > "$W/tour"
+check "TOUR.md has code to check" [ -s "$W/tour" ]
+while IFS= read -r line; do
+    check "TOUR.md's line is in DX's files: $line" grep -qxF -- "$line" "$W/code"
+done < "$W/tour"
 
 if [ "$bad" = 0 ]; then
     echo "files.sh: $n checks passed"

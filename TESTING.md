@@ -1,0 +1,130 @@
+# Testing DX 0.1 by hand
+
+These are the checks to do in DOS, in DOSDev, with a real screen and a
+mouse. The automatic tests (`make test`) run DX on Linux with a stand-in
+screen; they can't judge how DX looks, how the mouse feels, or how a
+real BIOS and VGA behave. These steps ask you to.
+
+Each step says what to do, then what you should see. When what you see
+is different, write down the step's number and what happened, and go
+on.
+
+How keys are written here: **Alt+X** means hold down Alt, press X, let
+go of both; **Ctrl+End** and **Shift+F7** are the same with Ctrl and
+Shift. **Enter**, **Esc**, **Tab**, **F1** to **F10**, **PgUp**,
+**PgDn**, **Home**, **End** and the arrows are the keys with those
+names. "Type 1A0" means type those letters, then press Enter.
+
+You need the file `dx-0.1.ddev` (in `dist/` of this repository).
+
+## A. Adding DX
+
+1. In DOSDev, choose Modules > Add a package, and pick `dx-0.1.ddev`.
+   You should see DX listed as added.
+2. Open the Workbench and type `DX`.
+   You should see a menu bar (File, View, Search, Help), a window, and
+   the file picker over it, titled "Open a file".
+3. Press **Esc**.
+   The picker closes. The status row says "No file is open. F3 opens
+   one." The last row lists F1 Help, F2 Fields, F3 Open, F4 Text, F5 Go
+   to, F7 Find, F10 Menu and Alt+X Exit.
+4. Press **Alt+X**.
+   You are back at the DOS prompt, with the screen as it was.
+
+## B. The bytes view
+
+5. Type `DX E:\BIN\DX.EXE`.
+   The window's title is "E:\BIN\DX.EXE, " and its size in bytes. The
+   first row starts `00000000  4D 5A`, and its characters start `MZ`.
+   The cursor, on the first byte, is lit in the hex and among the
+   characters.
+6. Look at the status row.
+   It starts "Offset 0 (0)  Byte 4D (77) 'M'  16-bit 23117".
+7. Press **Right**, **Down**, **End**, **Home**, **PgDn**, **PgUp**.
+   The cursor moves a byte, a row, to the row's last byte, to its first,
+   then a window on and back. The status row follows each move.
+8. Press **Ctrl+End**, then **Ctrl+Home**.
+   The cursor goes to the file's last byte, on the window's last row,
+   then back to byte 0.
+9. Turn the mouse wheel down and up, then press the mouse on a byte, and
+   then on a character.
+   The rows move 3 at a time. Each press puts the cursor on that byte.
+10. Press **F5** and type `800`.
+    The cursor goes to offset 800 (2048). The bytes there start
+    `4C 01`: the COFF header of a DJGPP program.
+11. Press **F5** and type `zz`.
+    A message says "'z' is not a hex digit." Enter closes it, and the
+    cursor stays.
+
+## C. The fields panel
+
+12. Press **Ctrl+Home**, then **F2**.
+    A window called "Fields" opens at the right, 34 columns wide. The
+    bytes window beside it shows 8 bytes a row. Every row of both fits
+    inside its frame.
+13. Look at the bytes and the panel.
+    The header's bytes are in two colours, by turns. The panel's first
+    row, "Signature MZ", is lit, and the bytes window's bottom edge says
+    "Signature: MZ".
+14. Press **Right** four times.
+    The bottom edge says "Pages: ..." and the panel lights that row.
+15. Press **Tab**.
+    The panel's frame turns to double lines. Press **Down** until
+    "COFF magic" is lit, then **Enter**.
+    The cursor goes to offset 800 (2048).
+16. Press **Esc**, then **Right**.
+    The keys are back with the bytes: the cursor moves.
+17. Choose File > About the file.
+    It says "Kind: DOS program (MZ).", why, "A DJGPP program: a COFF
+    header follows the DOS part, at 2048.", and how many fields there
+    are. Press **Enter**.
+18. Press **F2**.
+    The panel closes, and the rows have 16 bytes again.
+
+## D. The text view and Find
+
+19. Press **F3**, and open a text file of a few screens: a `.TXT` file,
+    or the biggest `.C` file of one of your projects on `D:`.
+    The title says its name and size.
+20. Press **F4**.
+    The file shows as lines of text, with no dots at the line ends. The
+    last row says F4 Bytes. The status row says "Top line at offset 0
+    (0)".
+21. Press **Down**, **PgDn**, **Right** three times, **Home**,
+    **Ctrl+End**.
+    The lines move as the keys say. At Ctrl+End, the last line is on
+    the window's last row.
+22. Press **F7** and type `the`.
+    The line that holds the next "the" (or "The") is in sight, its first
+    letter lit. Press **Shift+F7** a few times: each finds the next.
+23. Press **F4**.
+    The bytes view shows the place you were at; the status row's byte
+    is the letter found.
+24. Press **F7** and type `$0D 0A`.
+    The cursor goes to the next CR LF.
+25. Choose File > About the file.
+    It says "Kind: Text.", the number of lines, the longest line, and
+    "Line ends: CR LF." Press **Enter**.
+
+## E. 50 lines, and a large file
+
+26. Choose View > 50 lines.
+    The screen has 50 rows. The window fills them down to the status row
+    and the last row. Press **F2**: the panel and the bytes still fit,
+    every row inside its frame. Press **F2** again.
+27. Choose View > 50 lines again.
+    The screen is back to 25 rows.
+28. Open the largest file you have (a big `.EXE`, or a file over 1 MB).
+    Press **F7**, type something that is not in it, such as `qqqqzzzz`,
+    and press **Esc** while "Searching. Esc stops it." shows.
+    A message says the search was stopped.
+29. Press **Alt+X**.
+    You are back at the DOS prompt, with the screen, its colours and its
+    lines as they were before DX.
+
+## F. What to write down
+
+- Anything that drew outside a frame, or over another window.
+- Colours that are hard to read, at 25 or 50 lines.
+- Keys that did not do what the key row or the manual says.
+- How long Find, Ctrl+End and F4 took on the largest file.

@@ -67,7 +67,7 @@ static void starting(void)
           && t_attr(2, 15) == tk_attr[TK_A_TEXT], "the cursor on byte 0, lit in both halves");
     CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)  Byte 4D (77) 'M'  16-bit 23117  32-bit 9460301"),
           "the status row: offset, byte, the numbers that start there");
-    CHECK(t_has(24, "F2 Fields") && t_has(24, "F3 Open") && t_has(24, "F4 Text") && t_has(24, "F5 Go to") && t_has(24, "F7 Find")
+    CHECK(t_has(24, "F1 Help") && t_has(24, "F2 Fields") && t_has(24, "F10 Menu") && t_has(24, "F3 Open") && t_has(24, "F4 Text") && t_has(24, "F5 Go to") && t_has(24, "F7 Find")
           && t_has(24, "Alt+X Exit"), "the key row");
 
     t_reset();
@@ -138,7 +138,7 @@ static void fifty_lines(void)
     CHECK(t_has(TK_ROW_STATUS, "Offset 2D0 (720)") && t_has(2, " 000002D0 "), "at 50 lines: PgDn is 45 rows");
     CHECK(t_has(46, " 00000590 ") && column_is(2, 46, 79, TK_CH_VV) && t_char(47, 79) == TK_CH_BRR,
           "...the 45th row is the last inside the window, and the frame is whole");
-    CHECK(t_has(48, "Offset 2D0") && t_has(49, "F3 Open"), "...the status row and key row at the bottom");
+    CHECK(t_has(48, "Offset 2D0") && t_has(49, "F1 Help"), "...the status row and key row at the bottom");
     t_rows = 25;
 }
 
@@ -317,6 +317,24 @@ static void about_file(void)
     CHECK(t_snap_has("not one DX knows") && t_has(3, "No kind DX knows."), "...a file of no kind: it says so, and the panel too");
 }
 
+static void help(void)
+{
+    const char *p = t_make("HELP.TXT", "help", 4);
+    t_reset();
+    run(p, "<F1><Snap><Esc>");
+    CHECK(t_snap_has("DX, the DOSDev file inspector") && t_snap_has("Starting DX") && t_snap_has("The fields panel"),
+          "F1: the manual, its topics listed");
+    t_reset();
+    run(p, "<F1><Down><Down>\n<Snap><Esc><Esc>");
+    CHECK(t_snap_has("The bytes view") && t_snap_has("Ctrl+Home, Ctrl+End"), "...Enter on a topic shows it");
+    t_reset();
+    run(p, "<Alt-H><Snap><Esc>");
+    CHECK(t_snap_has("Manual") && t_snap_has("About DX"), "the Help menu: Manual and About DX");
+    t_reset();
+    run(p, "<Alt-H>a<Snap>\n");
+    CHECK(t_snap_has(" About DX ") && t_snap_has("DX 0.1, the DOSDev file inspector"), "Help > About DX: its name and version");
+}
+
 void test_main(void)
 {
     puts("MAIN.C: DX on the screen");
@@ -329,4 +347,5 @@ void test_main(void)
     fields_panel(25);
     fields_panel(50);
     about_file();
+    help();
 }

@@ -101,9 +101,11 @@ A file of no known kind has no fields; everything else works.
 - **Formats:** one struct per format: a name, `match` (looks at the
   first bytes, answers yes or no) and `fields` (fills a list of
   `{ offset, length, name, value as text }`). A table lists the formats;
-  detection tries each in turn. Adding a format is one file and one line.
+  detection tries each in turn. Adding a format is one file, its name in
+  `FORMAT.H` and one line in the table.
 - **Numbers from bytes:** `dx_u16`, `dx_u32` (little-endian) and their
-  big-endian pair (PNG and tar need them), built from `dx_byte`, so the
+  big-endian pair (PNG needs them; tar writes its numbers as octal text),
+  built from `dx_byte`, so the
   tour can show endianness with real files.
 - **Search:** a plain scan with the pattern compared at each place, text
   compared without capitals. It checks for Esc every 64 KB.

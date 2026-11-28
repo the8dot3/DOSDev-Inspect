@@ -10,10 +10,11 @@
 #include "TK.H"
 #include "DX.H"
 #include "FORMAT.H"
+#include "MANUAL.H"                  /* DX.TXT as C strings: MANUAL */
 
 /* The commands: what the menus' items do. Any numbers above 0. */
 enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_LINES, CMD_GOTO, CMD_FIND, CMD_AGAIN,
-       CMD_ABOUT };
+       CMD_MANUAL, CMD_ABOUT };
 
 static int ticked(int cmd);
 
@@ -40,6 +41,7 @@ static const TK_Item search_menu[] = {
     TK_MENU_END
 };
 static const TK_Item help_menu[] = {
+    { "~M~anual", "F1", TK_F1, CMD_MANUAL },
     { "~A~bout DX", "", 0, CMD_ABOUT },
     TK_MENU_END
 };
@@ -55,7 +57,8 @@ static int in_text(void) { return text_mode; }
 /* The key row at the bottom: each key, and what it does. F4 says which
  * view it goes to: in_bytes and in_text choose which of its two is shown. */
 static const TK_KeyItem key_row[] = {
-    { "F2 Fields", TK_F2 }, { "F3 Open", TK_F3 }, { "F4 Text", TK_F4, in_bytes }, { "F4 Bytes", TK_F4, in_text },
+    { "F1 Help", TK_F1 }, { "F2 Fields", TK_F2 }, { "F3 Open", TK_F3 },
+    { "F4 Text", TK_F4, in_bytes }, { "F4 Bytes", TK_F4, in_text },
     { "F5 Go to", TK_F5 }, { "F7 Find", TK_F7 }, { "F10 Menu", TK_F10 }, { "Alt+X Exit", TK_ALT | 'X' },
     { NULL }
 };
@@ -247,6 +250,7 @@ static void command(int cmd)
     case CMD_GOTO: go_to(); break;
     case CMD_FIND: find(0); break;
     case CMD_AGAIN: find(1); break;
+    case CMD_MANUAL: tk_manual(MANUAL, NULL); break;
     case CMD_ABOUT:
         tk_message("About DX", "DX " DX_VERSION ", the DOSDev file inspector. It shows the bytes of a file, "
                    "and never changes them. Free software: GPL version 2 or later.");
@@ -305,7 +309,6 @@ static int key(int k)
 int main(int argc, char **argv)
 {
     static const TK_App app = { menus, key_row, draw, command, key };
-    new_file();
     text_mode = fields_shown = in_panel = 0;
     dx_find_forget();
     if (argc > 2) {

@@ -34,7 +34,8 @@ static void zip_name(DX_Fields *fs, unsigned len)
 {
     char name[48];
     long left = dx_size() - 30;
-    dx_add(fs, 26, 2, "Name length", "%u%s", len, left < 0 || len > (unsigned long)left ? " (more than the file holds)" : "");
+    int too_long = left < 0 || len > (unsigned long)left;
+    dx_add(fs, 26, 2, "Name length", "%u%s", len, too_long ? " (more than the file holds)" : "");
     dx_add(fs, 28, 2, "Extra length", "%u", dx_u16(28));
     if (left <= 0 || len == 0)
         return;
@@ -50,7 +51,8 @@ static void zip_fields(DX_Fields *fs)
     unsigned flags = dx_u16(6), method = dx_u16(8);
     dx_add(fs, 0, 4, "Signature", "PK 03 04");
     dx_add(fs, 4, 2, "Needs", "version %u.%u", dx_u16(4) / 10, dx_u16(4) % 10);
-    dx_add(fs, 6, 2, "Flags", "%04X%s%s", flags, flags & 1 ? " (locked)" : "", flags & 8 ? " (sizes after the data)" : "");
+    dx_add(fs, 6, 2, "Flags", "%04X%s%s", flags, flags & 1 ? " (locked)" : "",
+           flags & 8 ? " (sizes after the data)" : "");
     dx_add(fs, 8, 2, "Method", "%u (%s)", method, method == 0 ? "stored" : method == 8 ? "deflate" : "other");
     zip_date(fs);
     dx_add(fs, 14, 4, "CRC-32", "%08lX", dx_u32(14));
