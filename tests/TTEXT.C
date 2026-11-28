@@ -1,6 +1,7 @@
 /* Tests of TEXTVIEW.C (finding lines in bytes, scrolling both ways) and
  * FIND.C (searching bytes, parsing what was typed). */
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 #include "TESTS.H"
 
@@ -22,17 +23,26 @@ static void finding_lines(void)
         static unsigned char longline[3 * DX_LINE_MAX + 100];
         memset(longline, 'a', sizeof longline);
         longline[10] = '\n';
-        longline[10 + 2 * DX_LINE_MAX + 50] = '\n';
+        longline[2 * DX_LINE_MAX + 50] = '\n';
         dx_open(t_make("LONG.TXT", longline, sizeof longline));
-        CHECK(dx_line_next(11) == 11 + DX_LINE_MAX && dx_line_next(11 + DX_LINE_MAX) == 11 + 2 * DX_LINE_MAX,
-              "a long line is shown as pieces of DX_LINE_MAX bytes");
-        CHECK(dx_line_next(11 + 2 * DX_LINE_MAX) == 11 + 2 * DX_LINE_MAX + 50,
-              "...the last piece ends at the LF");
-        CHECK(dx_line_prev(11 + 2 * DX_LINE_MAX + 50) == 11 + 2 * DX_LINE_MAX
-              && dx_line_prev(11 + 2 * DX_LINE_MAX) == 11 + DX_LINE_MAX && dx_line_prev(11 + DX_LINE_MAX) == 11,
-              "...and going back finds the same pieces");
-        CHECK(dx_line_start(11 + DX_LINE_MAX + 7) == 11 + DX_LINE_MAX, "...dx_line_start too");
-        CHECK(dx_line_next(sizeof longline - 5) == (long)sizeof longline, "a line ended by the file's end");
+        CHECK(dx_line_next(11) == 2 * DX_LINE_MAX, "a long line breaks at a multiple of 4096 with 4096 bytes of no LF before it");
+        CHECK(dx_line_next(2 * DX_LINE_MAX) == 2 * DX_LINE_MAX + 51, "...the next piece ends at the LF");
+        CHECK(dx_line_next(2 * DX_LINE_MAX + 51) == (long)sizeof longline,
+              "...the last line is shorter than 4096 bytes after its LF at a multiple: no break");
+        CHECK(dx_line_prev(2 * DX_LINE_MAX + 51) == 2 * DX_LINE_MAX && dx_line_prev(2 * DX_LINE_MAX) == 11
+              && dx_line_prev(11) == 0, "...and going back finds the same pieces");
+        CHECK(dx_line_start(DX_LINE_MAX + 7) == 11 && dx_line_start(2 * DX_LINE_MAX + 7) == 2 * DX_LINE_MAX,
+              "...dx_line_start too");
+    }
+    {
+        static unsigned char run[5 * DX_LINE_MAX];
+        long p, n = 0;
+        memset(run, 'a', sizeof run);
+        dx_open(t_make("RUN.TXT", run, sizeof run));
+        for (p = 0; p < (long)sizeof run; p = dx_line_next(p))
+            n++;
+        CHECK(n == 5 && dx_line_next(0) == DX_LINE_MAX && dx_line_prev(3 * DX_LINE_MAX) == 2 * DX_LINE_MAX,
+              "20480 bytes with no LF: 5 lines of 4096, both ways");
     }
     dx_close();
 }
@@ -79,8 +89,49 @@ static void scrolling(void)
     tk_mouse.col = 4;
     tk_mouse.wheel = 1;
     dx_text_key(&v, TK_MOUSE);
-    CHECK(v.top == dx_line_start(100) + 3 * 8 - 1 || v.top == dx_line_next(dx_line_next(dx_line_next(dx_line_start(100)))),
-          "the wheel: 3 lines");
+    CHECK(v.top == 94 + 3 * 8, "the wheel: 3 lines (of 8 bytes) down from line 13, at 94");
+    dx_close();
+}
+
+static int zero(long i) { (void)i; return 0; }
+
+/* A large file with no line feed at all: no step of the text view reads
+ * more than a few pieces, and a frame that changes nothing reads none. */
+static void bounded(void)
+{
+    DX_Text v;
+    long before;
+    dx_open(t_make_fn("ZEROS.BIN", 8L << 20, zero));
+    memset(&v, 0, sizeof v);
+    before = dx_reads();
+    dx_text_place(&v, 2, 1, 45, 78);
+    CHECK(dx_reads() - before < 3 * 45, "8 MB of zeros: placing a view of 45 lines reads fewer than 3 pieces a line");
+    before = dx_reads();
+    dx_text_place(&v, 2, 1, 45, 78);
+    CHECK(dx_reads() == before, "...placing it again, at the same height, reads nothing");
+    before = dx_reads();
+    dx_text_go(&v, (8L << 20) - 1);
+    CHECK(dx_reads() - before <= 4 && v.top == (8L << 20) - 45L * DX_LINE_MAX, "...going to its last byte: a few reads");
+    before = dx_reads();
+    dx_text_key(&v, TK_CTRL | TK_HOME);
+    dx_text_key(&v, TK_PGDN);
+    CHECK(dx_reads() - before < 3 * 45 && v.top == 45L * DX_LINE_MAX, "...PgDn: a few reads a line");
+    dx_close();
+}
+
+/* A file that says it is LONG_MAX bytes (dx_pretend, in the test build):
+ * the sanitizers stop the test at any arithmetic that overflows. */
+static void huge(void)
+{
+    DX_Text v;
+    dx_pretend(LONG_MAX);
+    memset(&v, 0, sizeof v);
+    dx_text_place(&v, 2, 1, 20, 78);
+    dx_text_key(&v, TK_CTRL | TK_END);
+    dx_text_key(&v, TK_DOWN);
+    dx_text_key(&v, TK_PGDN);
+    CHECK(v.top > LONG_MAX - 21L * 2 * DX_LINE_MAX && dx_line_next(v.top) <= LONG_MAX, "a file of LONG_MAX bytes: Ctrl+End, Down, PgDn");
+    CHECK(dx_line_next(LONG_MAX - 1) == LONG_MAX && dx_line_start(LONG_MAX - 1) <= LONG_MAX - 1, "...its last line");
     dx_close();
 }
 
@@ -137,6 +188,11 @@ static void searching(void)
     CHECK(dx_find(&p, 0, NULL) == 0 && dx_find(&p, 1, NULL) == 3 && dx_find(&p, 4, NULL) == 9,
           "text is found without regard to capitals, from where it starts");
     CHECK(dx_find(&p, 10, NULL) == 0, "...past the last, it goes on from the start");
+    CHECK(dx_find_place(3, 0, 9) == 3 && dx_find_place(3, 6, 9) == 9 && dx_find_place(3, 7, 9) == 0
+          && dx_find_place(3, 9, 9) == 2, "dx_find_place: from 3 to the last place, 9, then 0, 1, 2");
+    CHECK(dx_find_place(LONG_MAX - 10, 9, LONG_MAX - 1) == LONG_MAX - 1 && dx_find_place(LONG_MAX - 10, 10, LONG_MAX - 1) == 0
+          && dx_find_place(LONG_MAX - 10, LONG_MAX - 1, LONG_MAX - 1) == LONG_MAX - 11,
+          "...at the largest offsets, without overflowing");
     dx_find_parse("$61 62 63", &p, &why);
     CHECK(dx_find(&p, 1, NULL) == 9, "bytes are found as they are: 61 62 63 is abc, not ABC");
     dx_find_parse("zabc", &p, &why);
@@ -170,6 +226,8 @@ void test_text(void)
     puts("TEXTVIEW.C and FIND.C");
     finding_lines();
     scrolling();
+    bounded();
+    huge();
     drawing();
     searching();
 }

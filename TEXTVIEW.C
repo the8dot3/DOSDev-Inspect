@@ -5,15 +5,18 @@
  * program must find it. DX never counts lines from the start; it keeps
  * the offset where the top line starts, and finds its neighbours:
  *
- *   the next line starts after the next LF (dx_line_next);
- *   the line that holds a byte starts after the LF before it
- *   (dx_line_start), and the line before the top one is the line that
- *   holds the byte just before the top (dx_line_prev).
+ * The rule for where lines start is in one function, is_start. Both
+ * directions use it: dx_line_next looks forward for the next start,
+ * dx_line_start looks back for the start of the line that holds a byte,
+ * and the line before the top one is the line that holds the byte just
+ * before the top (dx_line_prev).
  *
- * A line longer than DX_LINE_MAX bytes is shown as pieces of DX_LINE_MAX
- * bytes, counted from the line's real start, so going down and coming
- * back up meets the same pieces. Finding a line's real start scans back
- * to the LF before it, which takes longer the longer the line is. */
+ * A line starts at the file's start, after a LF, and at an offset that
+ * is a multiple of DX_LINE_MAX (4096) when the 4096 bytes before it have
+ * no LF. So a line that is far too long is cut into pieces, and finding
+ * where a line starts never looks more than 2 x 4096 bytes back: on a
+ * file of 16 MB with no LF at all, each step reads a piece or two, not
+ * the whole file. */
 #include <stdio.h>
 #include <string.h>
 #include "TK.H"
@@ -22,29 +25,48 @@
 #define LF 10
 #define CR 13
 
-/* Where the line holding off starts: after the LF before off (or at 0),
- * and then on in steps of DX_LINE_MAX, as long lines are cut. */
-long dx_line_start(long off)
+/* 1 if the bytes from `from` (0 if below it) to just before `to` have no
+ * LF. It looks at DX_LINE_MAX bytes at most, as it is only asked about
+ * the 4096 bytes before a multiple of 4096. */
+static int no_lf(long from, long to)
 {
-    long real = off;
-    if (off <= 0)
-        return 0;
-    while (real > 0 && dx_byte(real - 1) != LF)
-        real--;
-    return real + (off - real) / DX_LINE_MAX * DX_LINE_MAX;
+    long off;
+    for (off = from < 0 ? 0 : from; off < to; off++)
+        if (dx_byte(off) == LF)
+            return 0;
+    return 1;
 }
 
-/* After the first LF from start, but no further than DX_LINE_MAX bytes
- * on, nor than the end. */
+/* 1 if a line starts at off: the rule above. */
+static int is_start(long off)
+{
+    if (off <= 0)
+        return 1;
+    if (dx_byte(off - 1) == LF)
+        return 1;
+    return off % DX_LINE_MAX == 0 && off >= DX_LINE_MAX && no_lf(off - DX_LINE_MAX, off);
+}
+
+/* Back from off to the first place a line starts. A start comes at the
+ * latest at the second multiple of 4096 below off, so the loop runs at
+ * most 2 x 4096 times. */
+long dx_line_start(long off)
+{
+    while (off > 0 && !is_start(off))
+        off--;
+    return off < 0 ? 0 : off;
+}
+
+/* On from start to the next place a line starts, or the file's end.
+ * Written as off < dx_size() and off + 1, so off never passes the size,
+ * even for a file of the largest size a long holds. */
 long dx_line_next(long start)
 {
-    long end = start + DX_LINE_MAX, off;
-    if (end > dx_size())
-        end = dx_size();
-    for (off = start; off < end; off++)
-        if (dx_byte(off) == LF)
+    long off;
+    for (off = start; off < dx_size(); off++)
+        if (is_start(off + 1))
             return off + 1;
-    return end;
+    return dx_size();
 }
 
 long dx_line_prev(long start)
@@ -52,13 +74,21 @@ long dx_line_prev(long start)
     return start <= 0 ? 0 : dx_line_start(start - 1);
 }
 
-/* The top that puts the file's last line on the area's last row. */
-static long last_top(const DX_Text *v)
+/* The top that puts the file's last line on the area's last row. It
+ * takes h steps back, so it is kept in the struct (end_top), and worked
+ * out again only for another height: draw calls dx_text_place for every
+ * frame. A new file needs a new DX_Text (MAIN.C's new_file clears it). */
+static long last_top(DX_Text *v)
 {
-    long top = dx_size() > 0 ? dx_line_start(dx_size() - 1) : 0;
+    long top;
     int i;
+    if (v->end_h == v->h && v->h > 0)
+        return v->end_top;
+    top = dx_size() > 0 ? dx_line_start(dx_size() - 1) : 0;
     for (i = 1; i < v->h && top > 0; i++)
         top = dx_line_prev(top);
+    v->end_top = top;
+    v->end_h = v->h;
     return top;
 }
 

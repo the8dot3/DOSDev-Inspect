@@ -225,6 +225,21 @@ static void text_and_find(void)
     run(p, "<F4><F7>third\n");
     CHECK(t_has(4, " third line") && t_attr(4, 2) == tk_attr[TK_A_LISTSEL] && t_attr(4, 3) == tk_attr[TK_A_TEXT],
           "in the text view, the line found is in sight, its first byte lit");
+    {
+        const char *q = t_make("ABC.TXT", "Mxxabcxxabc", 11);
+        t_reset();
+        run(q, "<F7>abc\n<F7>$4D 5\n\n<Shift-F7>");
+        CHECK(t_has(TK_ROW_STATUS, "Offset 8 (8)"), "F7 abc, then F7 with a wrong entry: Shift+F7 still finds abc");
+        t_reset();
+        run(q, "<F7>abc\n<F7><Bksp>\n\n<Shift-F7>");
+        CHECK(t_has(TK_ROW_STATUS, "Offset 8 (8)"), "...and after an empty entry");
+        t_reset();
+        run(q, "<F7>abc\n<F7>zzz<Esc><Shift-F7>");
+        CHECK(t_has(TK_ROW_STATUS, "Offset 8 (8)"), "...and after Esc");
+        t_reset();
+        run(q, "<F7>qq\n\n<F7>$4\n\n<Shift-F7><Snap>\n");
+        CHECK(t_snap_has("\"qq\" is not in the file"), "...not found again: the message names what is looked for");
+    }
     t_reset();
     run(p, "<Shift-F7><Snap><Esc>");
     CHECK(t_snap_has(" Find "), "Shift+F7 before any Find: it asks, as F7 does");
@@ -288,8 +303,17 @@ static void fields_panel(int rows)
     t_reset();
     t_rows = rows;
     run(p, "<F2><Tab><Down><Down><Down>\n");
-    CHECK(t_has(TK_ROW_STATUS, "Offset A (10)") && t_char(1, 80 - DX_PANEL_W) == TK_CH_TLL,
-          "Tab, Down three times, Enter: the cursor on the fourth field's first byte; the panel has the keys");
+    CHECK(t_has(TK_ROW_STATUS, "Pixels at: 54") && t_char(1, 80 - DX_PANEL_W) == TK_CH_TLL
+          && t_has(bottom, " Pixels at: 54 "), "Tab, Down three times, Enter: the panel keeps the keys; the cursor is on that field");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><Down><Down><Down>\n<Esc>");
+    CHECK(t_has(TK_ROW_STATUS, "Offset A (10)"), "...Esc: the status row shows the cursor there, the fourth field's first byte");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><Down><Down><Down><Down>");
+    CHECK(t_has(TK_ROW_STATUS, "Header size: 40 bytes  (at E, 4 bytes)"),
+          "while the panel has the keys, the status row names the field lit, with its whole value");
     t_reset();
     t_rows = rows;
     run(p, "<F2><Tab><Down><Esc><Right>");

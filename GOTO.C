@@ -62,10 +62,14 @@ int dx_goto_parse(const char *s, long cursor, long size, long *out, const char *
         s++;
     if (*s == '+' || *s == '-')
         sign = *s++ == '+' ? 1 : -1;
+    while (*s == ' ')                  /* "+ 10" as well as "+10" */
+        s++;
     if (*s == '#') {
         base = 10;
         s++;
     }
+    while (*s == ' ')                  /* "# 416" as well as "#416" */
+        s++;
     err = number(&s, base, &n);
     while (*s == ' ')
         s++;

@@ -6,7 +6,8 @@
  * "pages" counts every page, and "last page" says how many bytes of the
  * last one are used (0: all 512). So the DOS part is
  *   (pages - 1) x 512 + last page    (or pages x 512 when last page is 0)
- * bytes. A DJGPP program is a small DOS program (the stub, which starts
+ * bytes. The header's sizes count paragraphs of 16 bytes: "2 x 16 bytes"
+ * is a header of 32 bytes. A DJGPP program is a small DOS program (the stub, which starts
  * DPMI and loads the rest) followed by a COFF program for the 386, whose
  * header starts with the number 014C. DX looks there for it. */
 #include <stdio.h>
@@ -32,7 +33,10 @@ static unsigned long dos_part(void)
 static void coff(DX_Fields *fs, long at)
 {
     char date[24];
-    dx_unix_date(dx_u32(at + 4), date, sizeof date);
+    if (dx_u32(at + 4) == 0)
+        snprintf(date, sizeof date, "0 (not given)");
+    else
+        dx_unix_date(dx_u32(at + 4), date, sizeof date);
     dx_add(fs, at, 2, "COFF magic", "%04X (i386)", dx_u16(at));
     dx_add(fs, at + 2, 2, "Sections", "%u", dx_u16(at + 2));
     dx_add(fs, at + 4, 4, "COFF time", "%s", date);
@@ -45,21 +49,22 @@ static void coff(DX_Fields *fs, long at)
 static void fields(DX_Fields *fs)
 {
     unsigned long end = dos_part();
-    dx_add(fs, 0, 2, "Signature", "%c%c", dx_byte(0), dx_byte(1));
+    dx_add_text(fs, 0, 2, "Signature");
     dx_add(fs, 2, 2, "Last page", "%u bytes", dx_u16(2));
-    dx_add(fs, 4, 2, "Pages", "%u of 512 bytes", dx_u16(4));
+    dx_add(fs, 4, 2, "Pages", "%u x 512 bytes", dx_u16(4));
     dx_add(fs, 6, 2, "Relocations", "%u", dx_u16(6));
-    dx_add(fs, 8, 2, "Header size", "%u paragraphs (%lu bytes)", dx_u16(8), 16UL * dx_u16(8));
-    dx_add(fs, 10, 2, "Min memory", "%u paragraphs", dx_u16(10));
-    dx_add(fs, 12, 2, "Max memory", "%u paragraphs", dx_u16(12));
+    dx_add(fs, 8, 2, "Header size", "%u x 16 bytes", dx_u16(8));
+    dx_add(fs, 10, 2, "Min memory", "%u x 16 bytes", dx_u16(10));
+    dx_add(fs, 12, 2, "Max memory", "%u x 16 bytes", dx_u16(12));
     dx_add(fs, 14, 4, "SS:SP", "%04X:%04X", dx_u16(14), dx_u16(16));
     dx_add(fs, 18, 2, "Checksum", "%04X", dx_u16(18));
     dx_add(fs, 20, 4, "CS:IP", "%04X:%04X", dx_u16(22), dx_u16(20));
     dx_add(fs, 24, 2, "Reloc table", "at %u", dx_u16(24));
     dx_add(fs, 26, 2, "Overlay", "%u", dx_u16(26));
     /* end is at most 65535 x 512, so it fits in a long, and is compared
-     * with the size before it is used as an offset. */
-    if (end > 0 && end <= (unsigned long)dx_size() && dx_has((long)end, 20) && dx_u16((long)end) == 0x014C) {
+     * with the size before it is used as an offset. A DOS part that ends
+     * inside the 28-byte header can't be followed by anything. */
+    if (end >= 28 && end <= (unsigned long)dx_size() && dx_has((long)end, 20) && dx_u16((long)end) == 0x014C) {
         coff(fs, (long)end);
         snprintf(fs->note, sizeof fs->note, "A DJGPP program: a COFF header follows the DOS part, at %lu.", end);
     } else

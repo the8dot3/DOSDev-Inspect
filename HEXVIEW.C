@@ -59,7 +59,7 @@ static void fit(DX_Hex *v)
     v->top = row_start(v, v->top);
     if (v->cursor < v->top)
         v->top = row_start(v, v->cursor);
-    if (v->cursor >= v->top + rows * v->per_row)
+    if (v->cursor - v->top >= rows * v->per_row)   /* not cursor >= top + ...: that sum could overflow */
         v->top = row_start(v, v->cursor) - (rows - 1) * v->per_row;
     if (v->top > max_top(v))
         v->top = max_top(v);
@@ -103,8 +103,8 @@ long dx_hex_at(const DX_Hex *v, int row, int col)
         return -1;
     first = v->top + (long)(row - v->r) * v->per_row;
     for (p = 0; p < v->per_row; p++) {
-        int h = v->c + hex_col(v, p), ch = v->c + char_col(v, p);
-        if ((col == h || col == h + 1 || col == ch) && first + p < dx_size())
+        int hc = v->c + hex_col(v, p), cc = v->c + char_col(v, p);
+        if ((col == hc || col == hc + 1 || col == cc) && p < dx_size() - first)
             return first + p;
     }
     return -1;
@@ -116,13 +116,25 @@ void dx_hex_go(DX_Hex *v, long off)
     fit(v);
 }
 
+/* x + n, but no lower than lo and no higher than hi. n is compared with
+ * the distance left (hi - x), so x + n is only worked out when it is in
+ * range: near 2 GB, x + n could be more than a long holds. */
+static long add_within(long x, long n, long lo, long hi)
+{
+    if (n > 0 && n > hi - x)
+        return hi;
+    if (n < 0 && n < lo - x)
+        return lo;
+    return x + n;
+}
+
 /* Moves the cursor by n bytes, and the top by t (PgUp and PgDn move both,
  * so the cursor stays on the same row of the screen), then fits. A move
  * that would leave the file stops at its first or last byte. */
 static void move(DX_Hex *v, long n, long t)
 {
-    v->cursor += n;
-    v->top += t;
+    v->cursor = add_within(v->cursor, n, 0, dx_size() > 0 ? dx_size() - 1 : 0);
+    v->top = add_within(v->top, t, 0, max_top(v));
     fit(v);
 }
 
@@ -135,14 +147,10 @@ static int mouse(DX_Hex *v)
         return 0;
     if (tk_mouse.event == TK_WHEEL) {
         long place = v->cursor % v->per_row;
-        v->top += 3L * tk_mouse.wheel * v->per_row;
-        if (v->top > max_top(v))
-            v->top = max_top(v);
-        if (v->top < 0)
-            v->top = 0;
+        v->top = add_within(v->top, 3L * tk_mouse.wheel * v->per_row, 0, max_top(v));
         if (v->cursor < v->top)
             v->cursor = v->top + place;
-        if (v->cursor >= v->top + (long)v->h * v->per_row)
+        if (v->cursor - v->top >= (long)v->h * v->per_row)
             v->cursor = v->top + (long)(v->h - 1) * v->per_row + place;
         fit(v);
     } else if (tk_mouse.event == TK_PRESS || tk_mouse.event == TK_DOUBLE) {
@@ -160,7 +168,7 @@ int dx_hex_key(DX_Hex *v, int k)
     case TK_LEFT: move(v, -1, 0); break;
     case TK_RIGHT: move(v, 1, 0); break;
     case TK_UP: if (v->cursor >= v->per_row) move(v, -v->per_row, 0); break;
-    case TK_DOWN: if (v->cursor + v->per_row < dx_size()) move(v, v->per_row, 0); break;
+    case TK_DOWN: if (v->per_row < dx_size() - v->cursor) move(v, v->per_row, 0); break;
     case TK_PGUP: move(v, -page, -page); break;
     case TK_PGDN: move(v, page, page); break;
     case TK_HOME: move(v, -(v->cursor % v->per_row), 0); break;
@@ -192,7 +200,7 @@ static void draw_row(const DX_Hex *v, int row, long first, int focus, int (*colo
     int lit = tk_attr[focus ? TK_A_LISTSEL : TK_A_SELECT];
     snprintf(text, sizeof text, "%08lX", (unsigned long)first);
     tk_text(row, v->c + 1, text, a, 8);
-    for (p = 0; p < v->per_row && first + p < dx_size(); p++) {
+    for (p = 0; p < v->per_row && p < dx_size() - first; p++) {
         long off = first + p;
         int b = dx_byte(off), at = colour && colour(off) >= 0 ? colour(off) : a;
         if (off == v->cursor)
@@ -212,10 +220,10 @@ void dx_hex_draw(const DX_Hex *v, int focus, int (*colour)(long off))
 {
     int i;
     for (i = 0; i < v->h; i++) {
-        long first = v->top + (long)i * v->per_row;
-        if (first >= dx_size())
-            break;
-        draw_row(v, v->r + i, first, focus, colour);
+        long step = (long)i * v->per_row;
+        if (step >= dx_size() - v->top)
+            break;                     /* the row would start at or past the end */
+        draw_row(v, v->r + i, v->top + step, focus, colour);
     }
 }
 
@@ -253,10 +261,12 @@ void dx_hex_status(long off, char *out, int width)
         snprintf(part, sizeof part, "Byte %02X (%d)", b, b);
     if (!add_part(out, part, width))
         return;
+    /* dx_has first: dx_u32 adds 3 to off, which must still be in the file. */
+    if (!dx_has(off, 2))
+        return;
     snprintf(part, sizeof part, "16-bit %u", dx_u16(off));
-    if (!dx_has(off, 2) || !add_part(out, part, width))
+    if (!add_part(out, part, width) || !dx_has(off, 4))
         return;
     snprintf(part, sizeof part, "32-bit %lu", dx_u32(off));
-    if (dx_has(off, 4))
-        add_part(out, part, width);
+    add_part(out, part, width);
 }

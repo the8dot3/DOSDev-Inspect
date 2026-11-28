@@ -55,7 +55,7 @@ first met.
 | `typedef struct` | several values as one, with a name | 1, `DX_Hex` |
 | `static` at the top of a file | a variable or function only that file can see | 2, `FILE.C` |
 | `static` inside a function | a variable made once, and kept between calls | 5, `dx_goto_ask` |
-| `FILE *`, `fopen`, `fseek`, `ftell`, `fread`, `fclose` | C's files | 2 |
+| `FILE *`, `tk_fopen` (C's `fopen`, through TK), `fseek`, `ftell`, `fread`, `fclose` | C's files | 2 |
 | `long` and `int` | how big each is on DOS, and why offsets are `long` | 2 |
 | `%` and `/` on integers | remainder, and division that cuts | 2, 4 |
 | `unsigned`, `<<`, `>>`, `|`, `&` | bits: shifting and joining them | 3 |
@@ -68,6 +68,24 @@ first met.
 | `...` and `va_list` | a function that takes any number of values | 8, `dx_add` |
 | `extern` | "this is defined in another file" | 8, `FORMAT.H` |
 | `argc`, `argv` | the command line | 14 |
+
+Six more are everywhere, so here is each with a line of DX's code:
+
+- **`?:`** chooses one of two values: `return v < 0 ? 0UL : (unsigned long)v;`
+  (`BYTES.C`, `b`) gives 0 when v is below 0, else v.
+- **`sizeof`** is the size in bytes of a variable or type, worked out by
+  the compiler: `snprintf(name, sizeof name, "%s", path);` (`FILE.C`)
+  passes the size of the array `name`, so the copy can't run past it.
+- **`snprintf`** writes as `printf` does, but into an array, and never
+  more than the size it is given; DX uses it for every text it makes.
+- **`enum`** gives names to numbers: `enum { CMD_OPEN = 1, CMD_ABOUT_FILE,
+  CMD_EXIT, ...` (`MAIN.C`) makes CMD_OPEN 1, CMD_ABOUT_FILE 2, and so
+  on.
+- **A C string** is characters ending with a 0 byte. `for (; *s; s++, off++)`
+  (`FORMAT.C`, `dx_is`) goes on while the character at `s` is not that 0.
+- **`const char *`** points at characters that may be read but not
+  changed: `const char *dx_name(void);` (`DX.H`) lets other files read
+  the file's name, not change it.
 
 Some of these deserve a word before you start.
 
@@ -138,8 +156,10 @@ typedef struct {
 
 1. Find every function in `DX.H` that can fail. How does each one say
    so: -1, NULL, or something else?
-2. `DX.H` does not include `TK.H`, but `HEXVIEW.C` includes both. Why
-   can `DX.H` still use `TK_UP` in a comment but not in a prototype?
+2. `DX.H` does not include `TK.H`, and none of its prototypes needs a
+   type of TK's: `dx_hex_key` takes a key as a plain `int`. Every file
+   that includes `DX.H` includes `TK.H` before it. Which of DX's files
+   could include `DX.H` alone, and why?
 
 
 ## 2. FILE.C: a large file through a small window
@@ -166,8 +186,13 @@ through `dx_byte`. That is why the rest of DX "never sees the buffer".
 **Opening.** `dx_open` opens the new file before it closes the old one,
 so a name typed wrong leaves you the file you had. The mode is `"rb"`:
 `r` to read only, `b` for bytes, so that DOS's C library does not turn
-CR LF into LF, nor stop at a Ctrl+Z. `tests/files.sh` checks that every
-`fopen` in DX's files says `"rb"`. Every way out of `dx_open` closes
+CR LF into LF, nor stop at a Ctrl+Z. The file is opened with
+`tk_fopen(path, "rb")`, TK's way to call C's `fopen`. On DOS it is
+`fopen` itself. In the Linux tests, TK's stand-in (`tk/host/TKHOST.C`)
+turns a DOS path such as `D:\PROG.EXE` into a path in the tests' own
+folder first, so the same `FILE.C` opens the files the tests made.
+`tests/files.sh` checks that every `fopen` in DX's files (`tk_fopen`
+too) says `"rb"`. Every way out of `dx_open` closes
 what it opened:
 
 ```c
@@ -194,7 +219,7 @@ int dx_byte(long off)
 {
     if (!file || off < 0 || off >= size)
         return -1;
-    if (buf_start < 0 || off < buf_start || off >= buf_start + DX_BUF)
+    if (buf_start < 0 || off < buf_start || off - buf_start >= DX_BUF)
         read_piece(off - off % DX_BUF);
     if (off - buf_start >= buf_len) {
         failed = 1;                    /* the file said it was bigger */
@@ -210,6 +235,10 @@ int dx_byte(long off)
 5000 - 904 is 4096. Because pieces always start at a multiple of 4096,
 reading backwards costs one read for each piece, just as reading
 forwards does; a test checks it (`buffer_edges` in `tests/TFILE.C`).
+
+The second `if` asks `off - buf_start >= DX_BUF`, not
+`off >= buf_start + DX_BUF`: near 2 GB, `buf_start + DX_BUF` could be
+more than a `long` holds, and the subtraction can't be.
 
 The third `if` is the one that keeps DX safe. `fread` may give fewer
 bytes than asked: at the end of the file, or when the file has shrunk
@@ -293,8 +322,8 @@ it with keys, and turn a press of the mouse on a cell back into a byte.
 **Division gives the row, the remainder the place.** The byte at
 offset off is in row `(off - top) / per_row` of the window, and in
 place `off % per_row` of its row. Integer division cuts: 37 / 16 is 2,
-and 37 % 16 is 5, so byte 37 is the sixth of the third row (counting
-from 0). The columns are arithmetic on the layout:
+and 37 % 16 is 5, so byte 37 is in row 2 at place 5, both counted from
+0: the third row, and the sixth byte of it. The columns are arithmetic on the layout:
 
 ```c
 static int hex_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * p + gap(v, p); }
@@ -318,6 +347,26 @@ at most; a formula would be faster, and harder to check.
 **`switch`.** `dx_hex_key` picks what to do by the key's value:
 `case TK_LEFT: move(v, -1, 0); break;`. `break` leaves the `switch`;
 without it, the next case would run too.
+
+**Sums that can't overflow.** A `long` on DOS holds up to 2147483647,
+and a file can be nearly that big. `cursor + page` could then be more
+than a `long` holds, which C does not allow. So the view adds only
+after comparing with the distance that is left:
+
+```c
+static long add_within(long x, long n, long lo, long hi)
+{
+    if (n > 0 && n > hi - x)
+        return hi;
+    if (n < 0 && n < lo - x)
+        return lo;
+    return x + n;
+}
+```
+
+`hi - x` can't overflow, as both are inside the file. The tests run the
+view on a pretend file of the largest size a `long` holds
+(`dx_pretend`, `huge` in `tests/THEX.C`), where any overflow stops them.
 
 **Keeping the cursor in sight.** After every move, `fit` keeps the
 cursor inside the file and moves `top` so the cursor's row is on the
@@ -396,32 +445,48 @@ the bytes up to a line feed (LF, byte 10). To show the text view, DX
 must find lines around any place, going down and going up, without
 counting lines from the start of a file of a megabyte.
 
-**The idea.** Keep only the offset where the top line starts. The next
-line starts after the next LF. The line that holds a byte starts after
-the LF before it:
+**The idea.** Keep only the offset where the top line starts, and
+find the neighbours of a line from one rule, in one function: where
+does a line start?
+
+```c
+static int is_start(long off)
+{
+    if (off <= 0)
+        return 1;
+    if (dx_byte(off - 1) == LF)
+        return 1;
+    return off % DX_LINE_MAX == 0 && off >= DX_LINE_MAX && no_lf(off - DX_LINE_MAX, off);
+}
+```
+
+A line starts at the file's start, after a LF, and, for a line far too
+long, at a multiple of 4096 when the 4096 bytes before it have no LF.
+`dx_line_next` goes forward until `is_start` says yes; `dx_line_start`
+goes back:
 
 ```c
 long dx_line_start(long off)
 {
-    long real = off;
-    if (off <= 0)
-        return 0;
-    while (real > 0 && dx_byte(real - 1) != LF)
-        real--;
-    return real + (off - real) / DX_LINE_MAX * DX_LINE_MAX;
+    while (off > 0 && !is_start(off))
+        off--;
+    return off < 0 ? 0 : off;
 }
 ```
 
 and the line before the top is the line that holds the byte just before
-it: `dx_line_prev(start)` is `dx_line_start(start - 1)`.
+it: `dx_line_prev(start)` is `dx_line_start(start - 1)`. Both directions
+ask the same question, so going down and coming back up meets the same
+lines; a test checks it (`finding_lines` in `tests/TTEXT.C`).
 
-**Long lines.** A line longer than 4096 bytes is shown as pieces of
-4096, counted from the line's real start: that is what the last line
-of `dx_line_start` does, with division that cuts. Because both
-directions count from the same start, going down and coming back up
-meets the same pieces; a test checks it (`finding_lines` in
-`tests/TTEXT.C`). The cost: going up a very long line scans back to its
-start, which is slow for a line of megabytes. `DX.TXT` says so.
+**Why the multiples of 4096.** Without them, finding the start of a
+line in a file with no LF at all scans back to the file's start: on a
+file of 16 MB, that was more than 180,000 reads for each screen drawn, as the
+review found. With them, a start is never more than 2 x 4096 bytes back,
+so each step reads a piece or two (`bounded` in `tests/TTEXT.C` counts
+the reads). `last_top`, the top that shows the last line at the bottom,
+takes a step for each row, so it is kept in the struct and worked out
+again only when the window's height changes.
 
 **Drawing.** `draw_line` turns bytes into cells: a tab moves to the
 next multiple of 8, the CR of a CR LF is not shown, other bytes that
@@ -446,26 +511,42 @@ by one, and stop at the first that differs (`found_at`). Most places
 fail at the first byte, so this is quick enough on DOS.
 
 **Going round once.** The loop counts places, `i` from 0 to `last`, and
-works out each place from it:
+asks `dx_find_place` where each one is:
 
 ```c
-    for (i = 0; i <= last; i++) {
-        off = from + i <= last ? from + i : from + i - (last + 1);
-        if (++count % DX_FIND_STEP == 0 && stop && stop())
-            return -2;
-        if (found_at(p, off))
-            return off;
-    }
+long dx_find_place(long from, long i, long last)
+{
+    if (i <= last - from)
+        return from + i;
+    return i - (last - from) - 1;
+}
 ```
 
-Past `last`, the place goes back to 0 and on. Each place is tried once.
+From `from` to `last`, then from 0 on: each place is tried once. It
+asks `i <= last - from`, not `from + i <= last`, because `from + i`
+could be more than a `long` holds when both are near 2 GB. A test calls
+it with the largest offsets there are.
 
-**A function to ask "stop?".** `stop` is a function pointer again. The
-tests pass one that counts how often it is asked; `FIND.C`'s dialog
-passes `esc_pressed`, which asks TK whether Esc is waiting. Every
-65536 places is often enough to feel at once, and rare enough to cost
+**A function to ask "stop?".** `stop` is a function pointer again:
+
+```c
+        if ((i + 1) % DX_FIND_STEP == 0 && stop && stop())
+            return -2;
+```
+
+The tests pass one that counts how often it is asked; `FIND.C`'s dialog
+passes `esc_pressed`, which asks TK whether Esc is waiting. Every 65536
+places is often enough to feel at once, and rare enough to cost
 nothing. `&&` stops at the first part that is false, so `stop()` is
-called only when the count is a multiple of 65536 and stop is not NULL.
+called only after a multiple of 65536 places, and only when it is not
+NULL.
+
+**Keeping what was asked.** Find again uses the pattern Find took last.
+`ask_pattern` parses what was typed into a pattern of its own, `p`, and
+only when that worked copies it over the kept one (`pattern = p;`: `=`
+copies a whole struct). A wrong entry, an empty one, or Esc leaves the
+kept pattern as it was. In 0.1 as first written, a wrong entry spoiled
+it; the review found it, and `TMAIN.C` now tests all three.
 
 **Parsing.** `dx_find_parse` reads "$4D 5A" two hex digits at a time,
 and says what is wrong in a sentence, as `GOTO.C` does.
@@ -535,9 +616,11 @@ start with a few letters too. A tar archive's name is text, but its
 header has 0 bytes in it, so it is not taken for text.
 
 **`dx_add`, the guard.** Every field goes through `dx_add`, which
-leaves out a field that starts outside the file, and cuts one that runs
-past its end, saying "(the file ends here)" instead of a number made of
-missing bytes. It takes a printf format and any number of values: the
+leaves out a field that starts outside the file, or before the last
+field added ends (so no two fields lie over each other), and cuts one
+that runs past the file's end, saying "(the file ends here)" instead of
+a number made of missing bytes. `dx_add_text` adds a field of text, and
+says "(empty)" when there is none, so no value is ever blank. It takes a printf format and any number of values: the
 `...` in its prototype. `va_start`, `vsnprintf` and `va_end`, from
 `<stdarg.h>`, hand the values on to printf's way of writing.
 
@@ -770,6 +853,15 @@ Two things the tests found while DX was written:
 - C's own file buffer kept old bytes after a file was cut short, so DX
   showed bytes that were no longer there. `FILE.C` now turns it off.
 - The panel took every key, so Alt+X did nothing while it had the keys.
+
+And what the review found, each now with a test: a wrong Find entry
+spoiled Find again; the text view read a file with no LF from its start
+for every screen; an .EXE whose DOS part ended inside its header gave
+fields over other fields; sums near 2 GB that could overflow; "+ 10"
+in Go to; values made of raw bytes, or empty. The review also ran
+random headers through every kind: `fuzz` in `tests/TFORMAT.C` now
+does that with 2000 files, made from a fixed seed so every run makes
+the same ones.
 
 `tests/files.sh` checks the repository: TK's files unchanged, the line
 ends of `.BAT` and `.TXT` files, 8.3 names, `"rb"` everywhere, and that

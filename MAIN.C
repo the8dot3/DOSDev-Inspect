@@ -89,8 +89,9 @@ static void title(char *out, size_t n)
     snprintf(out, n, "%s, %s %s", dx_name(), size, dx_size() == 1 ? "byte" : "bytes");
 }
 
-/* The status row: the numbers at the cursor (or the text view's place),
- * or why there are none. */
+/* The status row: the numbers at the cursor (or the text view's place,
+ * or, while the panel has the keys, the field lit in it), or why there
+ * are none. */
 static void status(void)
 {
     char s[256];
@@ -99,6 +100,8 @@ static void status(void)
         snprintf(s, sizeof s, "No file is open. F3 opens one.");
     else if (dx_size() == 0)
         snprintf(s, sizeof s, "The file is empty.");
+    else if (in_panel)
+        dx_panel_status(s, width + 1);   /* the field lit, with its whole value */
     else if (text_mode)
         dx_text_status(&text, s, width);
     else
@@ -292,7 +295,7 @@ static int key(int k)
     if (k == TK_MOUSE && tk_mouse.event == TK_PRESS)
         in_panel = on_panel();
     if (k == TK_MOUSE && tk_mouse.event == TK_WHEEL && on_panel())
-        return dx_panel_key(k, &hex.cursor) != 0;
+        return panel_key(k);
     if (in_panel)
         return panel_key(k);
     if (k == TK_TAB && fields_shown) {

@@ -25,8 +25,8 @@ static const char *wav_format(unsigned f)
 {
     switch (f) {
     case 1: return "PCM";
-    case 3: return "floating point";
-    case 0xFFFE: return "extensible";
+    case 3: return "float";
+    case 0xFFFE: return "extended";
     default: return "not one DX knows";
     }
 }
@@ -37,7 +37,7 @@ static void wav_fmt(DX_Fields *fs, long at)
     dx_add(fs, at, 2, "Format", "%u (%s)", dx_u16(at), wav_format(dx_u16(at)));
     dx_add(fs, at + 2, 2, "Channels", "%u", dx_u16(at + 2));
     dx_add(fs, at + 4, 4, "Rate", "%lu a second", dx_u32(at + 4));
-    dx_add(fs, at + 8, 4, "Bytes a second", "%lu", dx_u32(at + 8));
+    dx_add(fs, at + 8, 4, "Byte rate", "%lu a second", dx_u32(at + 8));
     dx_add(fs, at + 12, 2, "Block", "%u bytes", dx_u16(at + 12));
     dx_add(fs, at + 14, 2, "Bits", "%u", dx_u16(at + 14));
 }
@@ -62,7 +62,12 @@ static void wav_chunks(DX_Fields *fs)
         }
         if (dx_is(at, "fmt ") && size >= 16)
             wav_fmt(fs, at + 8);
-        at += 8 + (long)size + (long)(size & 1);
+        at += 8 + (long)size;          /* size <= left: at stays inside the file */
+        if (size & 1) {                /* an odd size: one byte more, if the file has it */
+            if (at >= dx_size())
+                return;
+            at++;
+        }
     }
 }
 
@@ -91,9 +96,12 @@ static int texty(int b)
     return b >= 32 || b == 9 || b == 10 || b == 12 || b == 13 || b == 26;
 }
 
+/* How many bytes at the start a text check looks at. */
+#define TEXT_CHECK 4096
+
 static int text_match(void)
 {
-    long i, n = dx_size() < DX_BUF ? dx_size() : DX_BUF;
+    long i, n = dx_size() < TEXT_CHECK ? dx_size() : TEXT_CHECK;
     if (n == 0)
         return 0;
     for (i = 0; i < n; i++)
@@ -108,7 +116,8 @@ static void text_fields(DX_Fields *fs)
 }
 
 const DX_Format dx_fmt_text = {
-    "Text", "Its first 4096 bytes (or all, if fewer) are text: no control bytes but tab, line ends and Ctrl+Z.",
+    "Text", "Its first 4096 bytes (or all, if fewer) are text: no control bytes but tab, line ends, form feed "
+    "and Ctrl+Z.",
     text_match, text_fields
 };
 

@@ -22,6 +22,9 @@ const char *dx_name(void);             /* its path, as given; "" when none is op
  * byte can't be read (the file shrank, or the disk failed). */
 int  dx_byte(long off);
 int  dx_failed(void);                  /* 1 if a read failed since the file was opened */
+#ifdef DX_TEST
+void dx_pretend(long size);            /* tests: no file, but dx_size() is size and every byte -1 */
+#endif
 long dx_reads(void);                   /* how many times a piece was read, ever: for the tests */
 
 /* ==== numbers from bytes (BYTES.C) ================================================= */
@@ -71,16 +74,18 @@ void dx_hex_draw(const DX_Hex *v, int focus, int (*colour)(long off));
 void dx_hex_status(long off, char *out, int width);
 
 /* ==== the text view (TEXTVIEW.C) ===================================================== */
-/* The file as lines of text. A line starts at the file's start or after
- * a line feed (LF, byte 10), and holds the bytes up to and with its LF.
- * A line longer than DX_LINE_MAX bytes is shown as several, each
- * DX_LINE_MAX bytes from the one before (the last may be shorter). */
+/* The file as lines of text. A line starts at the file's start, after a
+ * line feed (LF, byte 10), and at each offset that is a multiple of
+ * DX_LINE_MAX with no LF in the DX_LINE_MAX bytes before it: a line far
+ * too long is shown as several. */
 #define DX_LINE_MAX 4096
 #define DX_TAB 8                       /* a tab moves to the next column that is a multiple of 8 */
 typedef struct {
     long top;                          /* the offset where the top line starts */
     long left;                         /* the first column shown (0: from the line's start) */
     int r, c, h, w;                    /* the area, as in DX_Hex */
+    long end_top;                      /* the top that shows the last line at the bottom... */
+    int end_h;                         /* ...for an area this high (0: not worked out yet) */
 } DX_Text;
 
 long dx_line_start(long off);          /* where the line that holds off starts */
@@ -118,6 +123,9 @@ int  dx_find_parse(const char *s, DX_Pattern *p, const char **why);
  * offset, -1 if the pattern is nowhere, or -2 if it was stopped. */
 #define DX_FIND_STEP 65536L
 long dx_find(const DX_Pattern *p, long from, int (*stop)(void));
+/* The i-th place dx_find tries, from `from` to last, then from 0: from + i
+ * while that is not past last, else i - (last - from) - 1. */
+long dx_find_place(long from, long i, long last);
 /* Search > Find on the screen. again 0 (F7): asks what to find, and
  * looks from cursor on. again 1 (Shift+F7): the same again, from the
  * byte after cursor (it asks if nothing was found before). Esc stops a
@@ -139,6 +147,9 @@ void dx_panel_draw(int r, int c, int h, int w, int focus, long cursor);
 /* Up, Down, PgUp, PgDn, Home, End, the mouse: TK_List's keys. Returns
  * TK_List's answer; for TK_CHOSEN (Enter), *go is the field's offset. */
 int  dx_panel_key(int k, long *go);
+/* The status row while the panel has the keys: "Name: value  (at 2, 4
+ * bytes)" for the field lit, or "" when there are none (n bytes at most). */
+void dx_panel_status(char *out, int n);
 /* "Name: value" of the field that holds off, or "" (n bytes at most). */
 void dx_field_line(long off, char *out, int n);
 /* File > About the file: a message with its kind, why, and its fields. */

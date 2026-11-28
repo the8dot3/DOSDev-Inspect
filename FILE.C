@@ -80,6 +80,18 @@ void dx_close(void)
     failed = 0;
 }
 
+#ifdef DX_TEST
+/* For the tests only (tests/run.sh defines DX_TEST): a file of any size,
+ * even LONG_MAX, without one on the disk. Every byte is -1, as if it
+ * could not be read, so the sanitizers can watch the arithmetic of the
+ * views and searches at the largest offsets. */
+void dx_pretend(long n)
+{
+    dx_close();
+    size = n;
+}
+#endif
+
 int dx_is_open(void) { return file != NULL; }
 long dx_size(void) { return size; }
 const char *dx_name(void) { return name; }
@@ -106,7 +118,7 @@ int dx_byte(long off)
 {
     if (!file || off < 0 || off >= size)
         return -1;
-    if (buf_start < 0 || off < buf_start || off >= buf_start + DX_BUF)
+    if (buf_start < 0 || off < buf_start || off - buf_start >= DX_BUF)
         read_piece(off - off % DX_BUF);
     if (off - buf_start >= buf_len) {
         failed = 1;                    /* the file said it was bigger */

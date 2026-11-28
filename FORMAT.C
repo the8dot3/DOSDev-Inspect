@@ -42,8 +42,8 @@ void dx_format_load(void)
 const DX_Format *dx_format(void) { return found; }
 const DX_Fields *dx_fields(void) { return &fields; }
 
-/* The first field that holds off. Fields do not overlap in DX's kinds,
- * so the first is the only one. */
+/* The first field that holds off. dx_add takes fields only in the order
+ * of their offsets, none over another, so the first is the only one. */
 int dx_field_at(long off)
 {
     int i;
@@ -61,6 +61,8 @@ void dx_add(DX_Fields *fs, long off, long len, const char *name, const char *fmt
     va_list ap;
     if (fs->n == DX_FIELDS || off < 0 || off >= dx_size() || len < 1)
         return;
+    if (fs->n > 0 && off - fs->f[fs->n - 1].off < fs->f[fs->n - 1].len)
+        return;                        /* it would start before the last field ends: left out */
     x = &fs->f[fs->n++];
     x->off = off;
     x->len = len;
@@ -73,6 +75,13 @@ void dx_add(DX_Fields *fs, long off, long len, const char *name, const char *fmt
     va_start(ap, fmt);
     vsnprintf(x->value, sizeof x->value, fmt, ap);
     va_end(ap);
+}
+
+void dx_add_text(DX_Fields *fs, long off, long len, const char *name)
+{
+    char s[48];
+    dx_bytes_text(off, len, s, sizeof s);
+    dx_add(fs, off, len, name, "%s", s[0] ? s : "(empty)");
 }
 
 int dx_is(long off, const char *s)

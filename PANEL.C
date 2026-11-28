@@ -67,6 +67,19 @@ int dx_panel_key(int k, long *go)
     return used;
 }
 
+/* The field lit in the list: its name, its whole value (the panel may
+ * cut it), and where its bytes are. */
+void dx_panel_status(char *out, int n)
+{
+    const DX_Field *x;
+    out[0] = 0;
+    if (list.n == 0)
+        return;
+    x = &dx_fields()->f[list.cur];
+    snprintf(out, (size_t)n, "%s: %s  (at %lX, %ld %s)", x->name, x->value, (unsigned long)x->off, x->len,
+             x->len == 1 ? "byte" : "bytes");
+}
+
 void dx_field_line(long off, char *out, int n)
 {
     int i = dx_field_at(off);

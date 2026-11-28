@@ -40,6 +40,8 @@ static void zip_name(DX_Fields *fs, unsigned len)
     if (left <= 0 || len == 0)
         return;
     dx_bytes_text(30, len, name, sizeof name);
+    if (!name[0])
+        snprintf(name, sizeof name, "(empty)");
     if (len > (unsigned long)left)
         dx_add(fs, 30, left, "Name", "%.32s (cut short)", name);
     else
@@ -52,7 +54,7 @@ static void zip_fields(DX_Fields *fs)
     dx_add(fs, 0, 4, "Signature", "PK 03 04");
     dx_add(fs, 4, 2, "Needs", "version %u.%u", dx_u16(4) / 10, dx_u16(4) % 10);
     dx_add(fs, 6, 2, "Flags", "%04X%s%s", flags, flags & 1 ? " (locked)" : "",
-           flags & 8 ? " (sizes after the data)" : "");
+           flags & 8 ? " (sizes later)" : "");
     dx_add(fs, 8, 2, "Method", "%u (%s)", method, method == 0 ? "stored" : method == 8 ? "deflate" : "other");
     zip_date(fs);
     dx_add(fs, 14, 4, "CRC-32", "%08lX", dx_u32(14));
@@ -104,6 +106,8 @@ static void gzip_name(DX_Fields *fs, long at)
     while (len < 255 && dx_byte(at + len) > 0)
         len++;
     dx_bytes_text(at, len, name, sizeof name);
+    if (!name[0])
+        snprintf(name, sizeof name, "(empty)");
     if (dx_byte(at + len) == 0)
         dx_add(fs, at, len + 1, "Kept name", "%s", name);
     else if (len > 0 && at + len >= dx_size())
@@ -220,8 +224,8 @@ static const char *tar_type(int t)
 {
     switch (t) {
     case 0: case '0': return "a file";
-    case '1': return "a link to a file in it";
-    case '2': return "a symbolic link";
+    case '1': return "hard link";
+    case '2': return "link";
     case '5': return "a folder";
     default: return "another kind";
     }

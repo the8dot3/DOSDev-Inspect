@@ -1,5 +1,6 @@
 /* Tests of HEXVIEW.C (rows of bytes, from a cursor to a cell and back)
  * and GOTO.C (parsing an offset), without the screen. */
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -163,6 +164,46 @@ static void drawing(void)
     tk_done();
 }
 
+/* A file that says it is LONG_MAX bytes (dx_pretend): every move, the
+ * mouse, the status row and drawing, at the largest offsets. The
+ * sanitizers stop the test at any arithmetic that overflows. */
+static void huge(void)
+{
+    static const TK_App none = { 0 };
+    DX_Hex v;
+    char s[200];
+    int row, hc, cc;
+    t_reset();
+    tk_init(&none);
+    dx_pretend(LONG_MAX);
+    memset(&v, 0, sizeof v);
+    dx_hex_place(&v, 2, 1, 20, 78);
+    dx_hex_key(&v, TK_CTRL | TK_END);
+    CHECK(v.cursor == LONG_MAX - 1 && v.top == (LONG_MAX - 1) - (LONG_MAX - 1) % 16 - 19 * 16,
+          "LONG_MAX bytes: Ctrl+End, the last byte on the last row");
+    dx_hex_key(&v, TK_PGDN);
+    dx_hex_key(&v, TK_DOWN);
+    dx_hex_key(&v, TK_RIGHT);
+    dx_hex_key(&v, TK_END);
+    tk_mouse.event = TK_WHEEL;
+    tk_mouse.row = 5;
+    tk_mouse.col = 20;
+    tk_mouse.wheel = 1;
+    dx_hex_key(&v, TK_MOUSE);
+    CHECK(v.cursor == LONG_MAX - 1, "...PgDn, Down, Right, End and the wheel go no further");
+    CHECK(dx_hex_cell(&v, LONG_MAX - 1, &row, &hc, &cc) == 0 && row == 21 && dx_hex_at(&v, 21, hc) == LONG_MAX - 1
+          && dx_hex_at(&v, 21, cc + 1) == -1, "...from the last byte to its cell and back; nothing after it");
+    dx_hex_draw(&v, 1, NULL);
+    tk_show(0, 0, 0);
+    CHECK(t_has(21, " 7FFFFFFFFFFFFFF0  ?? ") || t_has(21, "?? ??"), "...the rows are drawn");
+    dx_hex_status(LONG_MAX - 1, s, 78);
+    CHECK(strstr(s, "Byte ??") && !strstr(s, "16-bit"), "...the status row at the last byte: no 16-bit number");
+    dx_hex_status(LONG_MAX - 3, s, 78);
+    CHECK(strstr(s, "16-bit") && !strstr(s, "32-bit"), "...three bytes from the end: a 16-bit number, no 32-bit");
+    dx_close();
+    tk_done();
+}
+
 static void go_to(void)
 {
     long off = -1;
@@ -172,6 +213,8 @@ static void go_to(void)
     CHECK(dx_goto_parse("#416", 0, 1000, &off, &why) == 0 && off == 416, "#416: decimal");
     CHECK(dx_goto_parse("+10", 100, 1000, &off, &why) == 0 && off == 116, "+10: 16 bytes on");
     CHECK(dx_goto_parse("-#10", 100, 1000, &off, &why) == 0 && off == 90, "-#10: 10 bytes back");
+    CHECK(dx_goto_parse("+ 10", 100, 1000, &off, &why) == 0 && off == 116, "+ 10: spaces after the sign");
+    CHECK(dx_goto_parse(" - #10 ", 100, 1000, &off, &why) == 0 && off == 90, "- #10: and after the #");
     CHECK(dx_goto_parse("0", 5, 1000, &off, &why) == 0 && off == 0, "0: the start");
     CHECK(dx_goto_parse("3E7", 5, 1000, &off, &why) == 0 && off == 999, "the last byte");
     off = -1;
@@ -202,5 +245,6 @@ void test_hex(void)
     moving();
     status();
     drawing();
+    huge();
     go_to();
 }

@@ -106,19 +106,29 @@ static int found_at(const DX_Pattern *p, long off)
     return 1;
 }
 
+/* The test is written i <= last - from, not from + i <= last: from + i
+ * could be more than a long holds, when from and i are both near 2 GB.
+ * last - from cannot, as from is never above last. */
+long dx_find_place(long from, long i, long last)
+{
+    if (i <= last - from)
+        return from + i;
+    return i - (last - from) - 1;
+}
+
 /* Every place from `from` to the last one the pattern fits in, then from
- * 0 to just before `from`: each place once. count goes up at each place,
- * and every DX_FIND_STEP places stop is asked. */
+ * 0 to just before `from`: each place once. After every DX_FIND_STEP
+ * places (when i + 1 is a multiple of it), stop is asked. */
 long dx_find(const DX_Pattern *p, long from, int (*stop)(void))
 {
-    long last = dx_size() - p->n, off, count = 0, i;
+    long last = dx_size() - p->n, i;
     if (p->n < 1 || last < 0)
         return -1;
     if (from < 0 || from > last)
         from = 0;
     for (i = 0; i <= last; i++) {
-        off = from + i <= last ? from + i : from + i - (last + 1);
-        if (++count % DX_FIND_STEP == 0 && stop && stop())
+        long off = dx_find_place(from, i, last);
+        if ((i + 1) % DX_FIND_STEP == 0 && stop && stop())
             return -2;
         if (found_at(p, off))
             return off;
@@ -128,13 +138,14 @@ long dx_find(const DX_Pattern *p, long from, int (*stop)(void))
 
 /* ---- Find, on the screen -------------------------------------------------------------- */
 
-static char typed[200];                /* what Find was given last, offered again */
+static char typed[200];                /* what was typed in Find last, offered again */
+static char looked_for[200];           /* the text of the pattern Find took last */
 static DX_Pattern pattern;             /* ...and what it means */
 static int have_pattern;               /* 1 once Find has been given something it took */
 
 void dx_find_forget(void)
 {
-    typed[0] = 0;
+    typed[0] = looked_for[0] = 0;
     have_pattern = 0;
 }
 
@@ -155,16 +166,22 @@ static void searching(void)
     tk_show(0, 0, 0);
 }
 
-/* Asks what to find. Returns 0 when pattern holds something to find. */
+/* Asks what to find. What was typed is parsed into a pattern of its own
+ * first; only when it is right does it take the place of the pattern
+ * kept for Find again. A wrong or empty entry, or Esc, leaves that one
+ * as it was. Returns 0 when pattern holds something new to find. */
 static int ask_pattern(void)
 {
+    DX_Pattern p;
     const char *why;
     if (tk_input("Find", "Text (capitals ignored), or $ and bytes in hex ($4D 5A)", typed, sizeof typed))
         return -1;
-    if (dx_find_parse(typed, &pattern, &why)) {
+    if (dx_find_parse(typed, &p, &why)) {
         tk_message("Find", why);
         return -1;
     }
+    pattern = p;                       /* a struct is copied whole by = */
+    snprintf(looked_for, sizeof looked_for, "%s", typed);
     have_pattern = 1;
     return 0;
 }
@@ -185,7 +202,7 @@ long dx_find_ask(int again, long cursor)
     if (at >= 0)
         return at;
     if (at == -1)
-        snprintf(msg, sizeof msg, "\"%s\" is not in the file.", typed);
+        snprintf(msg, sizeof msg, "\"%s\" is not in the file.", looked_for);
     else
         snprintf(msg, sizeof msg, "The search was stopped. The cursor is where it was.");
     tk_message("Find", msg);

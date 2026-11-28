@@ -36,20 +36,22 @@ static const char *value(const char *name)
     return "";
 }
 
-/* 1 if every field is inside the file, after the one before it, has a
- * name, and its value is plain printable text. */
-static int sane(void)
+/* 1 if every field in fs is inside the file, after the one before it,
+ * has a name of at most 12 characters (the panel's column), and a value
+ * that is plain printable text, not empty. */
+static int sane_of(const DX_Fields *fs)
 {
-    const DX_Fields *fs = dx_fields();
     int i;
     const char *s;
     if (fs->n < 0 || fs->n > DX_FIELDS)
         return 0;
     for (i = 0; i < fs->n; i++) {
         const DX_Field *x = &fs->f[i];
-        if (x->off < 0 || x->len < 1 || x->off + x->len > dx_size() || !x->name[0] || !x->value[0])
+        if (x->off < 0 || x->len < 1 || x->len > dx_size() - x->off || !x->name[0] || !x->value[0])
             return 0;
-        if (i > 0 && x->off < fs->f[i - 1].off + fs->f[i - 1].len)
+        if (strlen(x->name) > 12)
+            return 0;
+        if (i > 0 && x->off - fs->f[i - 1].off < fs->f[i - 1].len)
             return 0;                  /* in the order of their offsets, none over another */
         for (s = x->value; *s; s++)
             if (*s < 32 || *s > 126)
@@ -59,6 +61,11 @@ static int sane(void)
         if (*s < 32 || *s > 126)
             return 0;
     return 1;
+}
+
+static int sane(void)
+{
+    return sane_of(dx_fields());
 }
 
 /* Every piece of f shorter than n, from 0 bytes up, opened in turn: the
@@ -92,8 +99,8 @@ static void mz(void)
     le16(0x014C); le16(3); le32(86400); le32(0); le32(0); le16(28); le16(0x010F);
     load("PROG.EXE", n);
     CHECK(!strcmp(kind(), "DOS program (MZ)") && sane(), "MZ: found, its fields sane");
-    CHECK(!strcmp(value("Pages"), "1 of 512 bytes") && !strcmp(value("Last page"), "64 bytes")
-          && !strcmp(value("Header size"), "2 paragraphs (32 bytes)") && !strcmp(value("CS:IP"), "0000:0010")
+    CHECK(!strcmp(value("Pages"), "1 x 512 bytes") && !strcmp(value("Last page"), "64 bytes")
+          && !strcmp(value("Header size"), "2 x 16 bytes") && !strcmp(value("CS:IP"), "0000:0010")
           && !strcmp(value("SS:SP"), "0000:00B8"), "...pages, header size, CS:IP and SS:SP");
     CHECK(!strcmp(value("COFF magic"), "014C (i386)") && !strcmp(value("Sections"), "3")
           && !strcmp(value("COFF time"), "1970-01-02 00:00:00") && strstr(dx_fields()->note, "DJGPP"),
@@ -110,6 +117,21 @@ static void mz(void)
     f[5] = 0;
     load("PROG.EXE", n);
     CHECK(sane() && !value("COFF magic")[0], "...0 pages: no DOS part, so no COFF either");
+    start();
+    str("MZ"); le16(10); le16(1);
+    f[10] = 0x4C;
+    f[11] = 0x01;
+    n = 64;
+    load("SHORT.EXE", n);
+    CHECK(sane() && !value("COFF magic")[0] && strstr(dx_fields()->note, "no COFF"),
+          "...a DOS part of 10 bytes, inside the header: no COFF, nothing over the header");
+    start();
+    str("MZ"); le16(64); le16(1);
+    n = 64;
+    le16(0x014C); le16(1); le32(0);
+    n = 84;
+    load("ZERO.EXE", n);
+    CHECK(!strcmp(value("COFF time"), "0 (not given)"), "...a COFF time of 0: not given, as DJGPP leaves it");
 }
 
 static void bmp(void)
@@ -151,7 +173,7 @@ static void pcx(void)
     n = 128;
     load("PIC.PCX", n);
     CHECK(!strcmp(kind(), "PCX picture") && sane(), "PCX: found, sane");
-    CHECK(!strcmp(value("Version"), "5 (3.0)") && !strcmp(value("Window"), "0,0 to 319,199 (320 x 200)")
+    CHECK(!strcmp(value("Version"), "5 (3.0)") && !strcmp(value("Window"), "320x200 at 0,0")
           && !strcmp(value("Planes"), "1") && !strcmp(value("Bytes a line"), "320") && !strcmp(value("Encoding"), "1 (RLE)"),
           "...version, window, planes, bytes a line");
     CHECK(every_cut("PIC.PCX") == 0, "...every piece cut short: sane");
@@ -170,8 +192,12 @@ static void gif(void)
     load("PIC.GIF", n);
     CHECK(!strcmp(kind(), "GIF picture") && sane(), "GIF: found, sane");
     CHECK(!strcmp(value("Version"), "89a") && !strcmp(value("Width"), "1") && strstr(value("Flags"), "2 colours")
-          && !strcmp(value("Colour table"), "2 colours, 6 bytes"), "...version, size, the colour table");
+          && !strcmp(value("Colour table"), "2 x 3 bytes"), "...version, size, the colour table");
     CHECK(every_cut("PIC.GIF") == 0, "...every piece cut short: sane");
+    f[4] = 1;
+    load("PIC.GIF", n);
+    CHECK(sane() && !strcmp(value("Version"), "8.a"), "a version byte that is not a letter: a dot");
+    f[4] = '9';
     f[10] = 0x87;
     load("PIC.GIF", n);
     CHECK(sane() && strstr(value("Flags"), "256 colours") && strstr(value("Colour table"), "file ends"),
@@ -189,6 +215,10 @@ static void png(void)
           && !strcmp(value("Colour type"), "6 (RGB and alpha)") && !strcmp(value("Chunk type"), "IHDR"),
           "...width and height big end first, depth, colour type");
     CHECK(every_cut("PIC.PNG") == 0, "...every piece cut short: sane");
+    f[12] = f[13] = f[14] = f[15] = 0;
+    load("PIC.PNG", n);
+    CHECK(sane() && !strcmp(value("Chunk type"), "(empty)"), "a chunk type of 0 bytes: (empty)");
+    put(12, "IHDR");
     f[8] = f[9] = f[10] = f[11] = 0xFF;
     load("PIC.PNG", n);
     CHECK(sane() && strstr(value("Chunk length"), "more than the file holds"), "a chunk length of 4294967295: it says so");
@@ -226,6 +256,10 @@ static void zip(void)
           && !strcmp(value("Date"), "2025-11-28") && !strcmp(value("Time"), "17:33:00") && !strcmp(value("Needs"), "version 2.0"),
           "...the first file's name, method, size, date and time");
     CHECK(every_cut("ARC.ZIP") == 0, "...every piece cut short: sane");
+    f[30] = 0;
+    load("ARC.ZIP", n);
+    CHECK(sane() && !strcmp(value("Name"), "(empty)"), "a name that starts with a 0 byte: (empty)");
+    f[30] = 'A';
     f[26] = f[27] = 0xFF;
     load("ARC.ZIP", n);
     CHECK(sane() && strstr(value("Name length"), "more than the file holds") && strstr(value("Name"), "cut short"),
@@ -243,6 +277,10 @@ static void gzip(void)
           && !strcmp(value("Time"), "1971-01-01 00:00:00") && !strcmp(value("System"), "3 (Unix)"),
           "...method, flags, time, the kept name");
     CHECK(every_cut("PKG.GZ") == 0, "...every piece cut short: sane");
+    f[10] = 0;
+    load("PKG.GZ", n);
+    CHECK(sane() && !strcmp(value("Kept name"), "(empty)"), "a kept name of no letters: (empty)");
+    f[10] = 'a';
     load("PKG.GZ", 13);
     CHECK(sane() && strstr(value("Kept name"), "no end"), "...cut inside the name: it says the name has no end");
 }
@@ -356,6 +394,71 @@ static void helpers(void)
     dx_close();
 }
 
+/* A small random number generator of our own, so every run, on every
+ * computer, makes the same files: the next number from the last, as
+ * C's own rand often does, but always this one. */
+static unsigned long seed;
+static int rnd(int n)
+{
+    seed = (seed * 1103515245UL + 12345UL) & 0xFFFFFFFFUL;
+    return (int)((seed >> 16) % (unsigned long)n);
+}
+
+static const DX_Format *const kinds[] = {
+    &dx_fmt_mz, &dx_fmt_bmp, &dx_fmt_pcx, &dx_fmt_gif, &dx_fmt_png, &dx_fmt_wav,
+    &dx_fmt_zip, &dx_fmt_gzip, &dx_fmt_tar, &dx_fmt_text
+};
+
+/* A file that starts as kind k would, with random bytes after its mark:
+ * mostly small numbers and zeros, as headers hold, some anything. */
+static void random_file(int k)
+{
+    long i;
+    start();
+    n = rnd(700);
+    for (i = 0; i < (long)sizeof f; i++)
+        f[i] = (unsigned char)(rnd(4) == 0 ? rnd(256) : rnd(3) == 0 ? 0 : rnd(16));
+    switch (k) {
+    case 0: put(0, "MZ"); break;
+    case 1: put(0, "BM"); f[14] = (unsigned char)(rnd(2) ? 40 : 12); f[15] = f[16] = f[17] = 0; break;
+    case 2: f[0] = 10; f[1] = 5; f[2] = 1; f[3] = 8; break;
+    case 3: put(0, "GIF8"); break;
+    case 4: f[0] = 0x89; put(1, "PNG\r\n"); f[6] = 0x1A; f[7] = 10; if (rnd(2)) put(12, "IHDR"); break;
+    case 5: put(0, "RIFF"); put(8, "WAVE"); if (rnd(2)) put(12, "fmt "); break;
+    case 6: put(0, "PK\003\004"); break;
+    case 7: f[0] = 0x1F; f[1] = 0x8B; break;
+    case 8: put(257, "ustar"); break;
+    default: for (i = 0; i < (long)sizeof f; i++) f[i] = (unsigned char)(32 + rnd(95)); break;
+    }
+}
+
+/* 2000 random files, 200 of each kind. Each is found as whatever kind it
+ * looks like, and every kind's fields function is also run on it, kind
+ * or not: none may give a field that is not sane. */
+static void fuzz(void)
+{
+    int iter, k, bad_found = 0, bad_any = 0;
+    seed = 12345;
+    for (iter = 0; iter < 2000; iter++) {
+        random_file(iter % 10);
+        load("FUZZ.BIN", n);
+        if (!sane())
+            bad_found++;
+        for (k = 0; k < 10; k++) {
+            static DX_Fields fs;
+            memset(&fs, 0, sizeof fs);
+            kinds[k]->fields(&fs);
+            if (!sane_of(&fs)) {
+                if (!bad_any)
+                    printf("    the first: %s on random file %d\n", kinds[k]->name, iter);
+                bad_any++;
+            }
+        }
+    }
+    CHECK(bad_found == 0, "2000 random headers of every kind: all sane");
+    CHECK(bad_any == 0, "...and every kind's fields on every one of them, kind or not: all sane");
+}
+
 void test_formats(void)
 {
     puts("FORMAT.C and the formats");
@@ -370,5 +473,6 @@ void test_formats(void)
     gzip();
     tar();
     others();
+    fuzz();
     dx_close();
 }

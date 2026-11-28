@@ -69,8 +69,9 @@ You need the file `dx-0.1.ddev` (in `dist/` of this repository).
 14. Press **Right** four times.
     The bottom edge says "Pages: ..." and the panel lights that row.
 15. Press **Tab**.
-    The panel's frame turns to double lines. Press **Down** until
-    "COFF magic" is lit, then **Enter**.
+    The panel's frame turns to double lines, and the status row names
+    the lit field with its whole value, such as "Signature: MZ  (at 0, 2
+    bytes)". Press **Down** until "COFF magic" is lit, then **Enter**.
     The cursor goes to offset 800 (2048).
 16. Press **Esc**, then **Right**.
     The keys are back with the bytes: the cursor moves.

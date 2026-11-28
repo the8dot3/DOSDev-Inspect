@@ -94,6 +94,13 @@ check "DX.EXE holds the manual's first line ($first)" grep -qxF "$first" "$W/str
 check "DX.EXE holds its name and version (DX $VERSION, the DOSDev file inspector)" \
     grep -qF "DX $VERSION, the DOSDev file inspector" "$W/strings"
 check "DX.EXE is a DOS program (MZ)" [ "$(head -c 2 "$P/drive-e/BIN/DX.EXE")" = MZ ]
+# Stripped: the COFF header (after the 2048-byte stub) counts 0 symbols,
+# and the file is smaller than the build's own DX.EXE, which keeps them.
+syms="$(od -An -tu4 -j 2060 -N 4 "$P/drive-e/BIN/DX.EXE" | tr -d ' ')"
+check "the package's DX.EXE is stripped: its COFF header counts $syms symbols, not more than 0" [ "$syms" = 0 ]
+if [ -f "$OUT/DX.EXE" ]; then
+    check "...and it is smaller than $OUT/DX.EXE" [ "$(wc -c < "$P/drive-e/BIN/DX.EXE")" -lt "$(wc -c < "$OUT/DX.EXE")" ]
+fi
 
 # ---- the manual names every menu item ------------------------------------------------------
 # Each label in MAIN.C's menu tables ({ "~O~pen...", ...), without its ~

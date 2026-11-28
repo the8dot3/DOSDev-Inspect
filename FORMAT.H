@@ -46,10 +46,14 @@ const DX_Fields *dx_fields(void);      /* its fields (none for no kind) */
 int  dx_field_at(long off);            /* the number of the field that holds off, or -1 */
 
 /* For the kinds' own files. dx_add adds a field, its value written as
- * printf writes it. A field that starts outside the file is left out; one
- * that runs past the end is cut at the end, and its value says so
- * instead, as its number would be made of bytes that are not there. */
+ * printf writes it. A field that starts outside the file, or before the
+ * last one added ends, is left out; one that runs past the end is cut at
+ * the end, and its value says so instead, as its number would be made of
+ * bytes that are not there. */
 void dx_add(DX_Fields *fs, long off, long len, const char *name, const char *fmt, ...);
+/* A field of len bytes of text at off (dx_bytes_text), "(empty)" when it
+ * has none: a value is never "". */
+void dx_add_text(DX_Fields *fs, long off, long len, const char *name);
 int  dx_is(long off, const char *s);   /* 1 if the bytes at off are the characters of s */
 /* Up to n bytes from off as text, into out (max bytes): stops at a 0
  * byte or the file's end; bytes that are not printable are dots; "..."

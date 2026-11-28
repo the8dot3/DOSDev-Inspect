@@ -26,11 +26,12 @@ mkdir "$W/tk" "$W/dx" "$W/t"
 (cd "$W/tk" && gcc -x c -std=gnu99 $SAN -Wall -Wextra -Wno-missing-field-initializers $INC -c \
     "$R/tk/TKSCREEN.C" "$R/tk/TKMAIN.C" "$R/tk/TKMENU.C" "$R/tk/TKDIALOG.C" "$R/tk/TKFILES.C" \
     "$R/tk/TKINI.C" "$R/tk/host/TKHOST.C")
-# DX: plain C99, every warning on. main is renamed dx_main, for the tests.
+# DX: plain C99, every warning on. main is renamed dx_main, for the tests,
+# and DX_TEST adds dx_pretend (FILE.C).
 (cd "$W/dx" && gcc -x c -std=c99 -pedantic $SAN -Wall -Wextra -Wno-missing-field-initializers $INC \
-    -Dmain=dx_main -c $DX)
+    -Dmain=dx_main -DDX_TEST -c $DX)
 # The tests use Linux's calls too (truncate, /proc), so they are gnu99.
-(cd "$W/t" && gcc -x c -std=gnu99 $SAN -Wall -Wextra $INC -c "$T"/T*.C "$T/DXTEST.C")
+(cd "$W/t" && gcc -x c -std=gnu99 $SAN -Wall -Wextra -DDX_TEST $INC -c "$T"/T*.C "$T/DXTEST.C")
 gcc $SAN -o "$W/dxtest" "$W"/tk/*.o "$W"/dx/*.o "$W"/t/*.o
 if [ -n "$DX_KEEP" ]; then cp "$W/dxtest" "$DX_KEEP"; fi
 "$W/dxtest" "$W/files"

@@ -51,7 +51,7 @@ static void bmp_info(DX_Fields *fs)
     dx_add(fs, 34, 4, "Image size", "%lu", dx_u32(34));
     dx_add(fs, 38, 4, "X per metre", "%ld", dx_s32(38));
     dx_add(fs, 42, 4, "Y per metre", "%ld", dx_s32(42));
-    dx_add(fs, 46, 4, "Colours", "%lu%s", dx_u32(46), dx_u32(46) == 0 ? " (all the bits allow)" : "");
+    dx_add(fs, 46, 4, "Colours", "%lu%s", dx_u32(46), dx_u32(46) == 0 ? " (all)" : "");
     dx_add(fs, 50, 4, "Important", "%lu", dx_u32(50));
 }
 
@@ -94,22 +94,23 @@ static const char *pcx_version(int v)
 {
     switch (v) {
     case 0: return "2.5";
-    case 2: return "2.8, with a palette";
-    case 3: return "2.8, without one";
+    case 2: return "2.8, palette";
+    case 3: return "2.8";
     case 4: return "for Windows";
     default: return "3.0";
     }
 }
 
 /* The window: the corners of the picture, both included, so its width is
- * xmax - xmin + 1. A header with xmax below xmin has no width at all. */
+ * xmax - xmin + 1: "320x200 at 0,0". A header with xmax below xmin has
+ * no width at all, and says so with its corners. */
 static void pcx_window(DX_Fields *fs)
 {
     unsigned x0 = dx_u16(4), y0 = dx_u16(6), x1 = dx_u16(8), y1 = dx_u16(10);
     if (x1 >= x0 && y1 >= y0)
-        dx_add(fs, 4, 8, "Window", "%u,%u to %u,%u (%u x %u)", x0, y0, x1, y1, x1 - x0 + 1, y1 - y0 + 1);
+        dx_add(fs, 4, 8, "Window", "%ux%u at %u,%u", x1 - x0 + 1, y1 - y0 + 1, x0, y0);
     else
-        dx_add(fs, 4, 8, "Window", "%u,%u to %u,%u (no size: it ends before it starts)", x0, y0, x1, y1);
+        dx_add(fs, 4, 8, "Window", "no size: %u,%u to %u,%u", x0, y0, x1, y1);
 }
 
 static void pcx_fields(DX_Fields *fs)
@@ -121,7 +122,7 @@ static void pcx_fields(DX_Fields *fs)
     pcx_window(fs);
     dx_add(fs, 12, 2, "Dots an inch", "%u", dx_u16(12));
     dx_add(fs, 14, 2, "Dots down", "%u", dx_u16(14));
-    dx_add(fs, 16, 48, "Palette", "16 colours, 3 bytes each");
+    dx_add(fs, 16, 48, "Palette", "16 x 3 bytes");
     dx_add(fs, 64, 1, "Reserved", "%d", dx_byte(64));
     dx_add(fs, 65, 1, "Planes", "%d", dx_byte(65));
     dx_add(fs, 66, 2, "Bytes a line", "%u", dx_u16(66));
@@ -152,17 +153,17 @@ static void gif_fields(DX_Fields *fs)
     int b = dx_byte(10) < 0 ? 0 : dx_byte(10);  /* a byte outside the file counts as 0, as in BYTES.C */
     int table = (b >> 7) & 1, colours = 2 << (b & 7);
     dx_add(fs, 0, 3, "Signature", "GIF");
-    dx_add(fs, 3, 3, "Version", "%c%c%c", dx_byte(3), dx_byte(4), dx_byte(5));
+    dx_add_text(fs, 3, 3, "Version");
     dx_add(fs, 6, 2, "Width", "%u", dx_u16(6));
     dx_add(fs, 8, 2, "Height", "%u", dx_u16(8));
     if (table)
-        dx_add(fs, 10, 1, "Flags", "%02X: a table of %d colours", b, colours);
+        dx_add(fs, 10, 1, "Flags", "%02X: %d colours", b, colours);
     else
-        dx_add(fs, 10, 1, "Flags", "%02X: no colour table", b);
+        dx_add(fs, 10, 1, "Flags", "%02X: no table", b);
     dx_add(fs, 11, 1, "Background", "%d", dx_byte(11));
     dx_add(fs, 12, 1, "Aspect", "%d", dx_byte(12));
     if (table)
-        dx_add(fs, 13, 3L * colours, "Colour table", "%d colours, %d bytes", colours, 3 * colours);
+        dx_add(fs, 13, 3L * colours, "Colour table", "%d x 3 bytes", colours);
 }
 
 const DX_Format dx_fmt_gif = { "GIF picture", "It starts with GIF8.", gif_match, gif_fields };
@@ -201,13 +202,11 @@ static const char *png_colour(int t)
 static void png_fields(DX_Fields *fs)
 {
     unsigned long len = dx_u32be(8);
-    char type[8];
     long left = dx_size() - 20;
     int too_long = left < 0 || len > (unsigned long)left;
-    dx_add(fs, 0, 8, "Signature", "89 PNG CR LF 1A LF");
+    dx_add(fs, 0, 8, "Signature", "the PNG mark");
     dx_add(fs, 8, 4, "Chunk length", "%lu%s", len, too_long ? " (more than the file holds)" : "");
-    dx_bytes_text(12, 4, type, sizeof type);
-    dx_add(fs, 12, 4, "Chunk type", "%s", type);
+    dx_add_text(fs, 12, 4, "Chunk type");
     if (!dx_is(12, "IHDR")) {
         snprintf(fs->note, sizeof fs->note, "The first chunk is not IHDR, as a PNG's must be.");
         return;
