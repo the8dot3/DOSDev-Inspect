@@ -6,9 +6,13 @@
  * enough; cleverer searches skip ahead, but are harder to read.
  *
  * The bytes come from dx_byte, through DX's one buffer, so a match that
- * crosses the buffer's edge is found like any other. */
+ * crosses the buffer's edge is found like any other.
+ *
+ * dx_find_parse and dx_find are plain C, tested on their own; the end
+ * of the file is the dialog that uses them. */
 #include <stdio.h>
 #include <string.h>
+#include "TK.H"
 #include "DX.H"
 
 /* A byte with capitals made small: 'A' to 'Z' only, as in ASCII. */
@@ -119,5 +123,71 @@ long dx_find(const DX_Pattern *p, long from, int (*stop)(void))
         if (found_at(p, off))
             return off;
     }
+    return -1;
+}
+
+/* ---- Find, on the screen -------------------------------------------------------------- */
+
+static char typed[200];                /* what Find was given last, offered again */
+static DX_Pattern pattern;             /* ...and what it means */
+static int have_pattern;               /* 1 once Find has been given something it took */
+
+void dx_find_forget(void)
+{
+    typed[0] = 0;
+    have_pattern = 0;
+}
+
+/* While a search runs: 1 if Esc was pressed. A key that is not Esc is
+ * taken and dropped, as TK has no way to look at a key and leave it. */
+static int esc_pressed(void)
+{
+    return tk_pending() && tk_key() == TK_ESC;
+}
+
+/* Says, over the screen, that a long search is running. */
+static void searching(void)
+{
+    int w = 40, r = tk_rows / 2 - 2, c = (tk_cols - w) / 2;
+    tk_paint();
+    tk_frame(r, c, 5, w, "Find");
+    tk_text(r + 2, c + 3, "Searching. Esc stops it.", tk_attr[TK_A_DIALOG], w - 6);
+    tk_show(0, 0, 0);
+}
+
+/* Asks what to find. Returns 0 when pattern holds something to find. */
+static int ask_pattern(void)
+{
+    const char *why;
+    if (tk_input("Find", "Text (capitals ignored), or $ and bytes in hex ($4D 5A)", typed, sizeof typed))
+        return -1;
+    if (dx_find_parse(typed, &pattern, &why)) {
+        tk_message("Find", why);
+        return -1;
+    }
+    have_pattern = 1;
+    return 0;
+}
+
+long dx_find_ask(int again, long cursor)
+{
+    char msg[260];
+    long at;
+    if (!dx_is_open()) {
+        tk_message("Find", "No file is open.");
+        return -1;
+    }
+    if ((!again || !have_pattern) && ask_pattern())
+        return -1;
+    if (dx_size() > DX_FIND_STEP)
+        searching();
+    at = dx_find(&pattern, again ? cursor + 1 : cursor, esc_pressed);
+    if (at >= 0)
+        return at;
+    if (at == -1)
+        snprintf(msg, sizeof msg, "\"%s\" is not in the file.", typed);
+    else
+        snprintf(msg, sizeof msg, "The search was stopped. The cursor is where it was.");
+    tk_message("Find", msg);
     return -1;
 }

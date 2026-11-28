@@ -153,7 +153,7 @@ static void drawing(void)
     CHECK(truncate(t_host_path("D:\\CUT.BIN"), 20) == 0, "(a file of 40 bytes cut to 20)");
     memset(&v, 0, sizeof v);
     dx_hex_place(&v, 2, 1, 5, 78);
-    dx_hex_draw(&v, 1);
+    dx_hex_draw(&v, 1, NULL);
     tk_show(0, 0, 0);
     CHECK(t_has(3, " 00000010  10 11 12 13 ?? ?? ?? ?? "), "bytes that can't be read show as ??");
     CHECK(t_has(4, " 00000020  ?? ?? ?? ?? ?? ?? ?? ??     ") && !t_has(4, "?? ?? ?? ?? ?? ?? ?? ?? ??"),

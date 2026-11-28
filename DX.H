@@ -61,8 +61,10 @@ long dx_hex_at(const DX_Hex *v, int row, int col);
 int  dx_hex_key(DX_Hex *v, int k);
 /* Puts the cursor on off (kept inside the file) and in sight. */
 void dx_hex_go(DX_Hex *v, long off);
-/* Draws the rows into the area; the cursor is lit when focus is set. */
-void dx_hex_draw(const DX_Hex *v, int focus);
+/* Draws the rows into the area; the cursor is lit when focus is set.
+ * colour, when not NULL, gives the colour of the byte at an offset, or
+ * -1 for the usual one: PANEL.C's dx_panel_colour colours the fields. */
+void dx_hex_draw(const DX_Hex *v, int focus, int (*colour)(long off));
 /* The status row's text for the byte at off: its offset, the byte, and
  * the 16-bit and 32-bit numbers that start there, as many of those as
  * fit in width characters. */
@@ -116,13 +118,41 @@ int  dx_find_parse(const char *s, DX_Pattern *p, const char **why);
  * offset, -1 if the pattern is nowhere, or -2 if it was stopped. */
 #define DX_FIND_STEP 65536L
 long dx_find(const DX_Pattern *p, long from, int (*stop)(void));
+/* Search > Find on the screen. again 0 (F7): asks what to find, and
+ * looks from cursor on. again 1 (Shift+F7): the same again, from the
+ * byte after cursor (it asks if nothing was found before). Esc stops a
+ * long search. Returns the offset found, or -1 (a message has said why). */
+long dx_find_ask(int again, long cursor);
+void dx_find_forget(void);             /* forgets what was looked for, as at the start */
 
-/* ==== go to (GOTO.C)================================================================ */
+/* ==== the fields panel (PANEL.C) ===================================================== */
+/* A window at the right, DX_PANEL_W columns wide, listing the fields of
+ * the file's kind (FORMAT.H). With it shown, the bytes window has
+ * tk_cols - DX_PANEL_W columns: 46 on an 80-column screen, which holds
+ * rows of 8 bytes. */
+#define DX_PANEL_W 34
+void dx_panel_reset(void);             /* after dx_format_load: the list of the new fields */
+int  dx_panel_colour(long off);        /* the colour of a field's byte, or -1 if off is in none */
+/* The window at r, c, h rows by w columns; the field holding cursor is
+ * lit when the keys are not in the panel (focus 0). */
+void dx_panel_draw(int r, int c, int h, int w, int focus, long cursor);
+/* Up, Down, PgUp, PgDn, Home, End, the mouse: TK_List's keys. Returns
+ * TK_List's answer; for TK_CHOSEN (Enter), *go is the field's offset. */
+int  dx_panel_key(int k, long *go);
+/* "Name: value" of the field that holds off, or "" (n bytes at most). */
+void dx_field_line(long off, char *out, int n);
+/* File > About the file: a message with its kind, why, and its fields. */
+void dx_about_file(void);
+
+/* ==== go to (GOTO.C) ================================================================ */
 /* What was typed in Go to: an offset in hex ("1A0"), in decimal with a
  * # in front ("#416"), or +N and -N from the cursor ("+10", "-#16").
  * Returns 0 with the offset in *out, or -1 with a sentence saying what
  * is wrong in *why. The offset must be inside the file. */
 #define DX_MAX_OFF 0x7FFFFFFFL         /* the largest offset DX takes: a 32-bit long's largest */
 int dx_goto_parse(const char *s, long cursor, long size, long *out, const char **why);
+/* Search > Go to on the screen: asks, and returns 0 with the offset in
+ * *out, or -1 (Esc, or a message has said what is wrong). */
+int dx_goto_ask(long cursor, long *out);
 
 #endif

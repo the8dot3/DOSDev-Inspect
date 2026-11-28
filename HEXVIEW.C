@@ -183,8 +183,9 @@ static int shown_char(int b)
 }
 
 /* One row: its offset, then each byte that is inside the file, in hex
- * and as a character, the cursor's byte lit. */
-static void draw_row(const DX_Hex *v, int row, long first, int focus)
+ * and as a character, in the colour colour gives it (a pointer to a
+ * function, called like any other), the cursor's byte lit. */
+static void draw_row(const DX_Hex *v, int row, long first, int focus, int (*colour)(long off))
 {
     char text[16];
     int p, a = tk_attr[TK_A_TEXT];
@@ -193,7 +194,9 @@ static void draw_row(const DX_Hex *v, int row, long first, int focus)
     tk_text(row, v->c + 1, text, a, 8);
     for (p = 0; p < v->per_row && first + p < dx_size(); p++) {
         long off = first + p;
-        int b = dx_byte(off), at = off == v->cursor ? lit : a;
+        int b = dx_byte(off), at = colour && colour(off) >= 0 ? colour(off) : a;
+        if (off == v->cursor)
+            at = lit;
         if (b < 0)
             snprintf(text, sizeof text, "??");
         else
@@ -205,14 +208,14 @@ static void draw_row(const DX_Hex *v, int row, long first, int focus)
 
 /* Every row of the area that has bytes. The area's other cells are left
  * as they are: the window under it is drawn blank first. */
-void dx_hex_draw(const DX_Hex *v, int focus)
+void dx_hex_draw(const DX_Hex *v, int focus, int (*colour)(long off))
 {
     int i;
     for (i = 0; i < v->h; i++) {
         long first = v->top + (long)i * v->per_row;
         if (first >= dx_size())
             break;
-        draw_row(v, v->r + i, first, focus);
+        draw_row(v, v->r + i, first, focus, colour);
     }
 }
 

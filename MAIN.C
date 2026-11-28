@@ -3,14 +3,17 @@
  * the functions draw, command and key; and main, which reads the command
  * line. The work is done in the other files: FILE.C reads the file,
  * HEXVIEW.C and TEXTVIEW.C show it, GOTO.C and FIND.C read what was typed
- * and act on it. */
+ * and act on it, FORMAT.C finds the file's kind and PANEL.C shows its
+ * fields. */
 #include <stdio.h>
 #include <string.h>
 #include "TK.H"
 #include "DX.H"
+#include "FORMAT.H"
 
 /* The commands: what the menus' items do. Any numbers above 0. */
-enum { CMD_OPEN = 1, CMD_EXIT, CMD_VIEW, CMD_LINES, CMD_GOTO, CMD_FIND, CMD_AGAIN, CMD_ABOUT };
+enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_LINES, CMD_GOTO, CMD_FIND, CMD_AGAIN,
+       CMD_ABOUT };
 
 static int ticked(int cmd);
 
@@ -19,13 +22,15 @@ static int ticked(int cmd);
  * function that says whether to draw a tick before it. */
 static const TK_Item file_menu[] = {
     { "~O~pen...", "F3", TK_F3, CMD_OPEN },
+    { "~A~bout the file", "", 0, CMD_ABOUT_FILE },
     TK_MENU_LINE,
     { "E~x~it", "Alt+X", TK_ALT | 'X', CMD_EXIT },
     TK_MENU_END
 };
 static const TK_Item view_menu[] = {
+    { "~F~ields", "F2", TK_F2, CMD_FIELDS, ticked },
     { "~T~ext view", "F4", TK_F4, CMD_VIEW, ticked },
-    { "~F~ifty lines", "", 0, CMD_LINES, ticked },
+    { "~5~0 lines", "", 0, CMD_LINES, ticked },
     TK_MENU_END
 };
 static const TK_Item search_menu[] = {
@@ -50,21 +55,21 @@ static int in_text(void) { return text_mode; }
 /* The key row at the bottom: each key, and what it does. F4 says which
  * view it goes to: in_bytes and in_text choose which of its two is shown. */
 static const TK_KeyItem key_row[] = {
-    { "F3 Open", TK_F3 }, { "F4 Text", TK_F4, in_bytes }, { "F4 Bytes", TK_F4, in_text },
+    { "F2 Fields", TK_F2 }, { "F3 Open", TK_F3 }, { "F4 Text", TK_F4, in_bytes }, { "F4 Bytes", TK_F4, in_text },
     { "F5 Go to", TK_F5 }, { "F7 Find", TK_F7 }, { "F10 Menu", TK_F10 }, { "Alt+X Exit", TK_ALT | 'X' },
     { NULL }
 };
 
 static DX_Hex hex;                     /* the bytes view: its cursor, its top row */
 static DX_Text text;                   /* the text view: its top line */
-static char goto_text[40];             /* what Go to was given last, offered again */
-static char find_text[200];            /* what Find was given last */
-static DX_Pattern pattern;             /* ...and what it means */
-static int have_pattern;               /* 1 once Find has been given something it took */
+static int fields_shown;               /* 1: the fields panel is shown */
+static int in_panel;                   /* 1: the keys go to the panel (Tab) */
 
-/* View's ticks: Text view while it is shown, Fifty lines at 50 lines. */
+/* View's ticks: each item while what it shows is shown. */
 static int ticked(int cmd)
 {
+    if (cmd == CMD_FIELDS)
+        return fields_shown;
     return cmd == CMD_VIEW ? text_mode : tk_rows == 50;
 }
 
@@ -98,30 +103,59 @@ static void status(void)
     tk_status(s, "");
 }
 
+/* The field under the cursor, named in the bottom edge of the bytes
+ * window (w columns wide), as a window's title is in its top edge. */
+static void field_foot(int w)
+{
+    char s[96];
+    int n, row = TK_DESK_TOP + TK_DESK_ROWS - 1;
+    dx_field_line(hex.cursor, s + 1, (int)sizeof s - 2);
+    n = (int)strlen(s + 1);
+    if (n == 0 || w < 8)
+        return;
+    s[0] = ' ';
+    s[n + 1] = ' ';
+    s[n + 2] = 0;
+    n += 2;
+    if (n > w - 4)
+        n = w - 4;
+    tk_text(row, (w - n) / 2, s, tk_attr[TK_A_TITLE], n);
+}
+
 /* TK calls this whenever it draws: the window over the desktop, the
- * view inside it, and the status row. */
+ * view inside it, the fields panel at its right when it is shown, and
+ * the status row. */
 static void draw(void)
 {
     char t[TK_PATH + 48];
-    int r = TK_DESK_TOP + 1, h = TK_DESK_ROWS - 2, w = tk_cols - 2;
+    int w = fields_shown ? tk_cols - DX_PANEL_W : tk_cols;
+    int r = TK_DESK_TOP + 1, h = TK_DESK_ROWS - 2;
     title(t, sizeof t);
-    tk_window(TK_DESK_TOP, 0, TK_DESK_ROWS, tk_cols, t, 1);
+    tk_window(TK_DESK_TOP, 0, TK_DESK_ROWS, w, t, !in_panel);
     if (text_mode) {
-        dx_text_place(&text, r, 1, h, w);
+        dx_text_place(&text, r, 1, h, w - 2);
         dx_text_draw(&text, hex.cursor);
     } else {
-        dx_hex_place(&hex, r, 1, h, w);
-        dx_hex_draw(&hex, 1);
+        dx_hex_place(&hex, r, 1, h, w - 2);
+        dx_hex_draw(&hex, !in_panel, fields_shown ? dx_panel_colour : NULL);
+    }
+    if (fields_shown) {
+        dx_panel_draw(TK_DESK_TOP, w, TK_DESK_ROWS, DX_PANEL_W, in_panel, hex.cursor);
+        if (!text_mode)
+            field_foot(w);
     }
     status();
 }
 
-/* A new file: both views go back to its start. */
+/* A new file: both views go back to its start, and its kind and fields
+ * are found. */
 static void new_file(void)
 {
     memset(&hex, 0, sizeof hex);
     hex.per_row = 16;
     memset(&text, 0, sizeof text);
+    dx_format_load();
+    dx_panel_reset();
 }
 
 /* In the text view, the cursor is the byte last found or gone to. When
@@ -173,81 +207,31 @@ static void open_file(void)
     new_file();
 }
 
-/* Search > Go to: asks for an offset, and puts the cursor there, or says
- * what is wrong with what was typed. */
+/* Search > Go to: GOTO.C asks; the cursor goes there. */
 static void go_to(void)
 {
     long off;
-    const char *why;
-    if (!dx_is_open()) {
-        tk_message("Go to", "No file is open.");
-        return;
-    }
     cursor_from_text();
-    if (tk_input("Go to", "Offset: hex (1A0), decimal (#416), or +N, -N from here", goto_text, sizeof goto_text))
-        return;
-    if (dx_goto_parse(goto_text, hex.cursor, dx_size(), &off, &why) == 0)
+    if (dx_goto_ask(hex.cursor, &off) == 0)
         go(off);
-    else
-        tk_message("Go to", why);
 }
 
-/* While a search runs: 1 if Esc was pressed. A key that is not Esc is
- * taken and dropped, as TK has no way to look at a key and leave it. */
-static int esc_pressed(void)
-{
-    return tk_pending() && tk_key() == TK_ESC;
-}
-
-/* Says, over the screen, that a long search is running. */
-static void searching(void)
-{
-    int w = 40, r = tk_rows / 2 - 2, c = (tk_cols - w) / 2;
-    tk_paint();
-    tk_frame(r, c, 5, w, "Find");
-    tk_text(r + 2, c + 3, "Searching. Esc stops it.", tk_attr[TK_A_DIALOG], w - 6);
-    tk_show(0, 0, 0);
-}
-
-/* Asks what to find. Returns 0 when pattern holds something to find. */
-static int ask_pattern(void)
-{
-    const char *why;
-    if (tk_input("Find", "Text (capitals ignored), or $ and bytes in hex ($4D 5A)", find_text, sizeof find_text))
-        return -1;
-    if (dx_find_parse(find_text, &pattern, &why)) {
-        tk_message("Find", why);
-        return -1;
-    }
-    have_pattern = 1;
-    return 0;
-}
-
-/* F7 (again 0) asks, then finds from the cursor on. Shift+F7 (again 1)
- * finds the same again, from the byte after the cursor. */
+/* Search > Find (again 0) and Find again (again 1): FIND.C asks and
+ * looks; the cursor goes to what it found. */
 static void find(int again)
 {
-    char msg[260];
     long at;
-    if (!dx_is_open()) {
-        tk_message("Find", "No file is open.");
-        return;
-    }
-    if ((!again || !have_pattern) && ask_pattern())
-        return;
     cursor_from_text();
-    if (dx_size() > DX_FIND_STEP)
-        searching();
-    at = dx_find(&pattern, again ? hex.cursor + 1 : hex.cursor, esc_pressed);
-    if (at >= 0) {
+    at = dx_find_ask(again, hex.cursor);
+    if (at >= 0)
         go(at);
-        return;
-    }
-    if (at == -1)
-        snprintf(msg, sizeof msg, "\"%s\" is not in the file.", find_text);
-    else
-        snprintf(msg, sizeof msg, "The search was stopped. The cursor is where it was.");
-    tk_message("Find", msg);
+}
+
+/* F2 shows and hides the panel; the keys go back to the view. */
+static void toggle_fields(void)
+{
+    fields_shown = !fields_shown;
+    in_panel = 0;
 }
 
 /* A command, from a menu or from its key. */
@@ -255,7 +239,9 @@ static void command(int cmd)
 {
     switch (cmd) {
     case CMD_OPEN: open_file(); break;
+    case CMD_ABOUT_FILE: dx_about_file(); break;
     case CMD_EXIT: tk_quit(); break;
+    case CMD_FIELDS: toggle_fields(); break;
     case CMD_VIEW: switch_view(); break;
     case CMD_LINES: tk_lines(tk_rows == 50 ? 25 : 50); break;
     case CMD_GOTO: go_to(); break;
@@ -268,11 +254,47 @@ static void command(int cmd)
     }
 }
 
-/* Any other key: the view's, when a file is open. */
+/* 1 if the mouse event is over the panel. */
+static int on_panel(void)
+{
+    return fields_shown && tk_mouse.row >= TK_DESK_TOP && tk_mouse.row < TK_DESK_TOP + TK_DESK_ROWS
+           && tk_mouse.col >= tk_cols - DX_PANEL_W;
+}
+
+/* A key for the panel: its list's keys, Enter to go to the field lit,
+ * Esc (or Tab) to give the keys back to the view. Returns 0 for any
+ * other key, so the menus' keys (F2, Alt+X ...) still work. */
+static int panel_key(int k)
+{
+    long off;
+    int used;
+    if (k == TK_ESC || k == TK_TAB) {
+        in_panel = 0;
+        return 1;
+    }
+    used = dx_panel_key(k, &off);
+    if (used == TK_CHOSEN)
+        go(off);
+    return used != 0;
+}
+
+/* Any other key: Tab between the view and the panel; a press of the
+ * mouse gives the keys to the part it is on; the rest go to the part
+ * that has the keys. */
 static int key(int k)
 {
     if (!dx_is_open())
         return 0;
+    if (k == TK_MOUSE && tk_mouse.event == TK_PRESS)
+        in_panel = on_panel();
+    if (k == TK_MOUSE && tk_mouse.event == TK_WHEEL && on_panel())
+        return dx_panel_key(k, &hex.cursor) != 0;
+    if (in_panel)
+        return panel_key(k);
+    if (k == TK_TAB && fields_shown) {
+        in_panel = 1;
+        return 1;
+    }
     return text_mode ? dx_text_key(&text, k) : dx_hex_key(&hex, k);
 }
 
@@ -284,8 +306,8 @@ int main(int argc, char **argv)
 {
     static const TK_App app = { menus, key_row, draw, command, key };
     new_file();
-    text_mode = have_pattern = 0;
-    goto_text[0] = find_text[0] = 0;
+    text_mode = fields_shown = in_panel = 0;
+    dx_find_forget();
     if (argc > 2) {
         fputs("DX opens one file: DX NAME, or DX alone to pick one.\n", stderr);
         return 1;
@@ -294,6 +316,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "DX could not open %s.\n", argv[1]);
         return 1;
     }
+    new_file();
     if (tk_init(&app)) {
         dx_close();
         fputs("DX needs a text screen of at least 80 columns and 25 rows.\n", stderr);

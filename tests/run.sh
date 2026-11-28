@@ -4,6 +4,8 @@
 # stand-in for the screen, keys and files, in place of tk/TKDOS.C.
 # MAIN.C's main is renamed dx_main, for the tests to call.
 #   sh tests/run.sh      (or: make test)
+# With DX_KEEP=path, the test program is kept there too, to run it again
+# by itself or in gdb: DX_KEEP=/tmp/dxtest sh tests/run.sh
 set -e
 T="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$T/.." && pwd)"; W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
@@ -30,4 +32,5 @@ mkdir "$W/tk" "$W/dx" "$W/t"
 # The tests use Linux's calls too (truncate, /proc), so they are gnu99.
 (cd "$W/t" && gcc -x c -std=gnu99 $SAN -Wall -Wextra $INC -c "$T"/T*.C "$T/DXTEST.C")
 gcc $SAN -o "$W/dxtest" "$W"/tk/*.o "$W"/dx/*.o "$W"/t/*.o
+if [ -n "$DX_KEEP" ]; then cp "$W/dxtest" "$DX_KEEP"; fi
 "$W/dxtest" "$W/files"

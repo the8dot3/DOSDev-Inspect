@@ -67,7 +67,7 @@ static void starting(void)
           && t_attr(2, 15) == tk_attr[TK_A_TEXT], "the cursor on byte 0, lit in both halves");
     CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)  Byte 4D (77) 'M'  16-bit 23117  32-bit 9460301"),
           "the status row: offset, byte, the numbers that start there");
-    CHECK(t_has(24, "F3 Open") && t_has(24, "F4 Text") && t_has(24, "F5 Go to") && t_has(24, "F7 Find")
+    CHECK(t_has(24, "F2 Fields") && t_has(24, "F3 Open") && t_has(24, "F4 Text") && t_has(24, "F5 Go to") && t_has(24, "F7 Find")
           && t_has(24, "Alt+X Exit"), "the key row");
 
     t_reset();
@@ -200,7 +200,7 @@ static void text_and_find(void)
     }
     t_reset();
     run(p, "<Alt-V><Snap><Esc>");
-    CHECK(t_snap_has("Text view") && t_snap_has("F4") && t_snap_has("Fifty lines"), "the View menu");
+    CHECK(t_snap_has("Text view") && t_snap_has("F4") && t_snap_has("50 lines") && t_snap_has("Fields"), "the View menu");
 
     t_reset();
     run(p, "<F7>LINE\n");
@@ -242,14 +242,79 @@ static void fifty_by_menu(void)
 {
     const char *p = t_make_fn("BIG.BIN", 70000, counting);
     t_reset();
-    run(p, "<Alt-V>f<Ctrl-End>");
+    run(p, "<Alt-V>5<Ctrl-End>");
     CHECK(t_rows == 50 && t_char(47, 79) == TK_CH_BRR && t_has(46, " 00011160 ") && column_is(2, 46, 79, TK_CH_VV),
-          "View > Fifty lines: 45 rows of bytes, all inside the frame");
+          "View > 50 lines: 45 rows of bytes, all inside the frame");
     t_reset();
     t_rows = 25;
-    run(p, "<Alt-V>f<Alt-V>f");
+    run(p, "<Alt-V>5<Alt-V>5");
     CHECK(t_rows == 25 && t_char(23 - 1, 79) == TK_CH_BRR, "...and again: back to 25");
     t_rows = 25;
+}
+
+/* A BMP of 58 bytes: 1 x 1, 24 bits. */
+static const char *small_bmp(void)
+{
+    static unsigned char b[58] = { 'B', 'M', 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+                                   1, 0, 24, 0 };
+    return t_make("DOT.BMP", b, sizeof b);
+}
+
+static void fields_panel(int rows)
+{
+    const char *p = small_bmp();
+    int bottom = rows - 3;             /* the window's last row */
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2>");
+    CHECK(t_has(1, " Fields ") && t_col(1, " Fields ") > 80 - DX_PANEL_W && t_char(1, 80 - DX_PANEL_W) == TK_CH_TL,
+          "F2: the fields panel at the right, 34 columns wide");
+    CHECK(t_has(2, "Signature    BM") && t_has(3, "File size    58") && t_has(7, "Width        1"),
+          "...a row for each field: its name, then its value");
+    CHECK(t_has(2, " 00000000  42 4D 3A 00 00 00 00 00  BM:.....") && t_has(3, " 00000008  00 00 36 00 "),
+          "...the bytes in rows of 8 beside it");
+    CHECK(column_is(2, bottom - 1, 80 - DX_PANEL_W - 1, TK_CH_VV) && column_is(2, bottom - 1, 79, TK_CH_V)
+          && t_char(bottom, 79) == TK_CH_BR && t_char(bottom, 80 - DX_PANEL_W - 1) == TK_CH_BRR,
+          "...every row of both inside its frame");
+    CHECK(t_attr(2, 15) == tk_attr[TK_A_NUMBER] && t_attr(2, 18) == tk_attr[TK_A_STRING] && t_attr(2, 27) == tk_attr[TK_A_STRING]
+          && t_attr(2, 30) == tk_attr[TK_A_NUMBER], "...the fields' bytes in two colours, by turns");
+    CHECK(t_has(bottom, " Signature: BM ") && t_attr(2, 80 - DX_PANEL_W + 1) == tk_attr[TK_A_SELECT],
+          "...the field under the cursor named at the window's foot, and lit in the panel");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Right><Right><Right>");
+    CHECK(t_has(bottom, " File size: 58 ") && t_attr(3, 80 - DX_PANEL_W + 1) == tk_attr[TK_A_SELECT],
+          "...moving the cursor into the next field: it is named, and lit");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><Down><Down><Down>\n");
+    CHECK(t_has(TK_ROW_STATUS, "Offset A (10)") && t_char(1, 80 - DX_PANEL_W) == TK_CH_TLL,
+          "Tab, Down three times, Enter: the cursor on the fourth field's first byte; the panel has the keys");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><Down><Esc><Right>");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 1 (1)"), "Esc in the panel gives the keys back to the bytes");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><F2>");
+    CHECK(!t_has(1, " Fields ") && t_has(2, " 00000000  42 4D 3A 00 00 00 00 00  00 00 36 00 "), "F2 again hides it: 16 a row");
+    t_rows = 25;
+}
+
+static void about_file(void)
+{
+    static const char txt[] = "one\r\ntwo\r\n";
+    t_reset();
+    run(small_bmp(), "<Alt-F>a<Snap>\n");
+    CHECK(t_snap_has(" About the file ") && t_snap_has("Kind: BMP picture.") && t_snap_has("58 bytes")
+          && t_snap_has("Fields: 15."), "File > About the file: its kind, why, its size and fields");
+    t_reset();
+    run(t_make("TWO.TXT", txt, (long)strlen(txt)), "<Alt-F>a<Snap>\n");
+    CHECK(t_snap_has("Kind: Text.") && t_snap_has("Lines: 2. Longest: 3 bytes.") && t_snap_has("Line ends: CR LF."),
+          "...for text: its lines, the longest, and its line ends");
+    t_reset();
+    run(t_make("ZERO.BIN", "\0\0\0", 3), "<Alt-F>a<Snap>\n<F2>");
+    CHECK(t_snap_has("not one DX knows") && t_has(3, "No kind DX knows."), "...a file of no kind: it says so, and the panel too");
 }
 
 void test_main(void)
@@ -261,4 +326,7 @@ void test_main(void)
     no_file();
     text_and_find();
     fifty_by_menu();
+    fields_panel(25);
+    fields_panel(50);
+    about_file();
 }

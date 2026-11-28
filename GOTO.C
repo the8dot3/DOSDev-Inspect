@@ -8,9 +8,13 @@
  *
  * Before each multiply, the number is checked against the largest DX
  * takes, so typing twenty Fs says "too large" instead of overflowing a
- * long, which C does not allow. */
+ * long, which C does not allow.
+ *
+ * dx_goto_parse is plain C, tested on its own; dx_goto_ask, at the end,
+ * is the dialog that uses it. */
 #include <ctype.h>
 #include <stdio.h>
+#include "TK.H"
 #include "DX.H"
 
 /* The value of one digit in the base (16 or 10), or -1 if c is not one. */
@@ -95,4 +99,23 @@ int dx_goto_parse(const char *s, long cursor, long size, long *out, const char *
     }
     *out = off;
     return 0;
+}
+
+/* Search > Go to, on the screen: asks for an offset (offering what was
+ * typed last time), and returns 0 with it in *out, or -1 when Esc was
+ * pressed or what was typed is wrong (a message has said what). */
+int dx_goto_ask(long cursor, long *out)
+{
+    static char typed[40];
+    const char *why;
+    if (!dx_is_open()) {
+        tk_message("Go to", "No file is open.");
+        return -1;
+    }
+    if (tk_input("Go to", "Offset: hex (1A0), decimal (#416), or +N, -N from here", typed, sizeof typed))
+        return -1;
+    if (dx_goto_parse(typed, cursor, dx_size(), out, &why) == 0)
+        return 0;
+    tk_message("Go to", why);
+    return -1;
 }

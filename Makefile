@@ -22,7 +22,7 @@ CFLAGS = -Wall -O2 -g
 OUT    = build
 TK     =
 SRC   := $(shell tr -d '\r' < FILES.RSP)
-HDR    = DX.H tk/TK.H
+HDR    = DX.H FORMAT.H tk/TK.H
 
 all: $(OUT)/DX.EXE
 
