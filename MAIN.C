@@ -92,7 +92,7 @@ static void open_file(void)
     dir[0] = 0;
     if (dx_is_open())
         tk_parent(dx_name(), dir);
-    if (tk_pick_file("Open a file", dir, path) != 0)
+    if (tk_pick_file("Open a file", dir, path, TK_DIR_HIDDEN) != 0)
         return;
     if (dx_open(path) != 0) {
         snprintf(text, sizeof text, "DX could not open %s.", path);
