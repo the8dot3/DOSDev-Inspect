@@ -50,6 +50,10 @@ int dx_open(const char *path)
     long n;
     if (!f)
         return -1;
+    /* C's library keeps a buffer of its own for each file. DX has one
+     * already (buf), so C's is turned off: every read then reads the
+     * file as it is now, and the bytes are not kept twice. */
+    setvbuf(f, NULL, _IONBF, 0);
     n = size_of(f);
     if (n < 0) {
         fclose(f);                     /* every way out closes what it opened */

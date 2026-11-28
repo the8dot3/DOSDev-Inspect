@@ -20,5 +20,9 @@ const char *t_host_path(const char *dos);
 int t_open_files(void);
 
 void test_file(void);                  /* TFILE.C: FILE.C and BYTES.C */
+void test_hex(void);                   /* THEX.C: HEXVIEW.C and GOTO.C */
+void test_main(void);                  /* TMAIN.C: DX on the screen */
+
+int dx_main(int argc, char **argv);    /* MAIN.C's main, renamed (tests/run.sh) */
 
 #endif

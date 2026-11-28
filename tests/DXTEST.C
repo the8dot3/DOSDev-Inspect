@@ -78,6 +78,8 @@ int main(int argc, char **argv)
     unsetenv("DOSDEV_THEME");
 
     test_file();
+    test_hex();
+    test_main();
 
     printf("\nDX: %d passed, %d failed\n", t_passes, t_fails);
     return t_fails != 0;
