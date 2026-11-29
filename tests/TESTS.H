@@ -23,8 +23,18 @@ void test_file(void);                  /* TFILE.C: FILE.C and BYTES.C */
 void test_hex(void);                   /* THEX.C: HEXVIEW.C and GOTO.C */
 void test_text(void);                  /* TTEXT.C: TEXTVIEW.C and FIND.C */
 void test_formats(void);               /* TFORMAT.C: FORMAT.C and the formats */
+void test_pictures(void);              /* TPIC.C: the pictures, and F9 */
 void test_main(void);                  /* TMAIN.C: DX on the screen */
 
-int dx_main(int argc, char **argv);    /* MAIN.C's main, renamed (tests/run.sh) */
+int dx_main(int argc, char **argv);
+
+/* tests/PICHOST.C, the stand-in for PICDOS.C: what DX asked of the
+ * graphics screen. t_gfx_reset forgets it; t_gfx_fail makes the next
+ * dx_gfx_enter fail. */
+#include "PICTURE.H"
+extern int t_gfx_enters, t_gfx_leaves, t_gfx_shows, t_gfx_fail, t_gfx_nmodes;
+extern DX_Mode t_gfx_mode, t_gfx_list[4];
+extern unsigned char t_gfx_pal[768], *t_gfx_frame;
+void t_gfx_reset(void);    /* MAIN.C's main, renamed (tests/run.sh) */
 
 #endif

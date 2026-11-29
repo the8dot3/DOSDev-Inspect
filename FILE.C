@@ -114,6 +114,21 @@ static void read_piece(long start)
 /* The byte at off: from the piece in memory, or from the piece that
  * holds it, read now. Never from outside the file: off is checked
  * against the size first, and against what the read really gave. */
+/* dx_byte loads the piece that holds each byte; memcpy then copies as
+ * much of that piece as is wanted at once, instead of a call a byte. */
+long dx_read(long off, unsigned char *out, long n)
+{
+    long done = 0;
+    while (done < n && dx_byte(off + done) >= 0) {
+        long at = off + done - buf_start, chunk = buf_len - at;
+        if (chunk > n - done)
+            chunk = n - done;
+        memcpy(out + done, buf + at, (size_t)chunk);
+        done += chunk;
+    }
+    return done;
+}
+
 int dx_byte(long off)
 {
     if (!file || off < 0 || off >= size)

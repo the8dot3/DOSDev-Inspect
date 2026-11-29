@@ -81,6 +81,7 @@ int main(int argc, char **argv)
     test_hex();
     test_text();
     test_formats();
+    test_pictures();
     test_main();
 
     printf("\nDX: %d passed, %d failed\n", t_passes, t_fails);

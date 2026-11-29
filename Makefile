@@ -28,14 +28,14 @@ OUT    = build
 TK     =
 SRC   := $(shell tr -d '\r' < FILES.RSP)
 STRIP  = i586-pc-msdosdjgpp-strip
-HDR    = DX.H FORMAT.H tk/TK.H
+HDR    = DX.H FORMAT.H PICTURE.H tk/TK.H
 # The version is DX.H's; the package's files carry DX.LSM's date.
 VERSION := $(shell sed -n 's/^.define DX_VERSION "\(.*\)"/\1/p' DX.H)
 DATE    := $(shell tr -d '\r' < DX.LSM | awk '$$1 == "Entered-date:" { print $$2; exit }')
 DDEV    = $(OUT)/dx-$(VERSION).ddev
 # What goes in the package as DX's source: enough to build it, test it,
 # and read it with TOUR.md.
-PKGSRC  = $(filter-out tk/%,$(SRC)) DX.H FORMAT.H MANUAL.H FILES.RSP tk tests Makefile BUILD.BAT DX.LSM DX.TXT project.ini \
+PKGSRC  = $(filter-out tk/%,$(SRC)) DX.H FORMAT.H PICTURE.H MANUAL.H FILES.RSP tk tests Makefile BUILD.BAT DX.LSM DX.TXT project.ini \
           README.md CHANGES.md SHARED.md TESTING.md TOUR.md LICENSE
 PKGDEPS = $(filter-out tk tests,$(PKGSRC)) $(wildcard tk/* tk/host/* tests/*)
 

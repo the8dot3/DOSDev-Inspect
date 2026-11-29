@@ -22,6 +22,10 @@ const char *dx_name(void);             /* its path, as given; "" when none is op
  * byte can't be read (the file shrank, or the disk failed). */
 int  dx_byte(long off);
 int  dx_failed(void);                  /* 1 if a read failed since the file was opened */
+/* Up to n bytes from off into out, through the same piece as dx_byte:
+ * for many bytes at once (a picture's rows). Returns how many it copied:
+ * it stops at the file's end, or at a byte that can't be read. */
+long dx_read(long off, unsigned char *out, long n);
 #ifdef DX_TEST
 void dx_pretend(long size);            /* tests: no file, but dx_size() is size and every byte -1 */
 #endif
@@ -152,6 +156,9 @@ int  dx_panel_key(int k, long *go);
 /* The status row while the panel has the keys: "Name: value  (at 2, 4
  * bytes)" for the field lit, or "" when there are none (n bytes at most). */
 void dx_panel_status(char *out, int n);
+/* 1 if the open file is a picture F9 can show (PICTURE.C, read when the
+ * file is opened). */
+int  dx_panel_picture(void);
 /* "Name: value" of the field that holds off, or "" (n bytes at most). */
 void dx_field_line(long off, char *out, int n);
 /* File > About the file: a message with its kind, why, and its fields. */

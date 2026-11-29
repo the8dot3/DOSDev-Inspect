@@ -10,10 +10,11 @@
 #include "TK.H"
 #include "DX.H"
 #include "FORMAT.H"
+#include "PICTURE.H"
 #include "MANUAL.H"                  /* DX.TXT as C strings: MANUAL */
 
 /* The commands: what the menus' items do. Any numbers above 0. */
-enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_SIZE, CMD_GOTO, CMD_FIND, CMD_AGAIN,
+enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_PICTURE, CMD_SIZE, CMD_GOTO, CMD_FIND, CMD_AGAIN,
        CMD_MANUAL, CMD_ABOUT };
 
 static int ticked(int cmd);
@@ -31,6 +32,7 @@ static const TK_Item file_menu[] = {
 static const TK_Item view_menu[] = {
     { "~F~ields", "F2", TK_F2, CMD_FIELDS, ticked },
     { "~T~ext view", "F4", TK_F4, CMD_VIEW, ticked },
+    { "~P~icture", "F9", TK_F9, CMD_PICTURE },
     { "Screen ~s~ize...", "", 0, CMD_SIZE },
     TK_MENU_END
 };
@@ -53,13 +55,17 @@ static const TK_Menu menus[] = {
 static int text_mode;                  /* 1: the text view is shown, 0: the bytes view */
 static int in_bytes(void) { return !text_mode; }
 static int in_text(void) { return text_mode; }
+static int no_picture(void) { return !dx_panel_picture(); }
 
 /* The key row at the bottom: each key, and what it does. F4 says which
- * view it goes to: in_bytes and in_text choose which of its two is shown. */
+ * view it goes to: in_bytes and in_text choose which of its two is shown.
+ * F9 Show is there only for a picture DX can show, and takes F10 Menu's
+ * place, as the row has room for 80 columns of keys. */
 static const TK_KeyItem key_row[] = {
     { "F1 Help", TK_F1 }, { "F2 Fields", TK_F2 }, { "F3 Open", TK_F3 },
     { "F4 Text", TK_F4, in_bytes }, { "F4 Bytes", TK_F4, in_text },
-    { "F5 Go to", TK_F5 }, { "F7 Find", TK_F7 }, { "F10 Menu", TK_F10 }, { "Alt+X Exit", TK_ALT | 'X' },
+    { "F5 Go to", TK_F5 }, { "F7 Find", TK_F7 }, { "F9 Show", TK_F9, dx_panel_picture },
+    { "F10 Menu", TK_F10, no_picture }, { "Alt+X Exit", TK_ALT | 'X' },
     { NULL }
 };
 
@@ -251,6 +257,7 @@ static void command(int cmd)
     case CMD_EXIT: tk_quit(); break;
     case CMD_FIELDS: toggle_fields(); break;
     case CMD_VIEW: switch_view(); break;
+    case CMD_PICTURE: dx_picture(); break;
     case CMD_SIZE:
         if (tk_pick_size() == 0)
             dx_options_save();

@@ -18,13 +18,22 @@
 #include "TK.H"
 #include "DX.H"
 #include "FORMAT.H"
+#include "PICTURE.H"
 
 static TK_List list;                   /* the panel's list: cur is the field lit */
+static DX_PicInfo picture;             /* what PICTURE.C says of the file */
+static int can_show;                   /* 1 if F9 shows it */
 
 void dx_panel_reset(void)
 {
     memset(&list, 0, sizeof list);
     list.n = dx_fields()->n;
+    can_show = dx_pic_info(&picture) == 0;
+}
+
+int dx_panel_picture(void)
+{
+    return can_show;
 }
 
 /* Field i's colour: the two take turns, by i's last bit (i % 2). */
@@ -53,6 +62,7 @@ void dx_panel_draw(int r, int c, int h, int w, int focus, long cursor)
     if (!focus && i >= 0)
         list.cur = i;
     tk_window(r, c, h, w, "Fields", focus);
+    tk_window_foot(r, c, h, w, can_show ? "F9 shows the picture" : picture.brief);
     if (list.n > 0)
         tk_list_draw(&list, r + 1, c + 1, h - 2, w - 2, label, NULL, focus);
     else if (dx_format())
@@ -119,6 +129,10 @@ void dx_about_file(void)
     else
         snprintf(msg + n, sizeof msg - n, "Kind: %s. %s\n%s%sFields: %d.", f->name, f->why, dx_fields()->note,
                  dx_fields()->note[0] ? "\n" : "", dx_fields()->n);
+    if (can_show || picture.brief[0]) {
+        n = strlen(msg);
+        snprintf(msg + n, sizeof msg - n, "\nPicture: %s", can_show ? "F9 shows it." : picture.why);
+    }
     if (f == &dx_fmt_text) {
         DX_TextFacts t;
         dx_text_facts(&t);

@@ -131,6 +131,26 @@ static void numbers(void)
     dx_close();
 }
 
+/* dx_read: many bytes at once, through the same piece. */
+static void reading(void)
+{
+    unsigned char out[3 * DX_BUF];
+    long i, reads;
+    int ok = 1;
+    dx_open(t_make_fn("READ.BIN", 2L * DX_BUF + 10, pattern));
+    reads = dx_reads();
+    CHECK(dx_read(DX_BUF - 5, out, DX_BUF) == DX_BUF && dx_reads() == reads + 2,
+          "dx_read across a piece's edge: every byte, two reads");
+    for (i = 0; i < DX_BUF; i++)
+        if (out[i] != pattern(DX_BUF - 5 + i))
+            ok = 0;
+    CHECK(ok, "...the right bytes");
+    CHECK(dx_read(2L * DX_BUF, out, 100) == 10 && out[9] == pattern(2L * DX_BUF + 9), "...at the end: what there is");
+    CHECK(dx_read(-1, out, 5) == 0 && dx_read(2L * DX_BUF + 10, out, 5) == 0 && dx_read(0, out, 0) == 0,
+          "...outside the file, or nothing asked: 0");
+    dx_close();
+}
+
 void test_file(void)
 {
     puts("FILE.C and BYTES.C");
@@ -138,4 +158,5 @@ void test_file(void)
     buffer_edges();
     shrinking();
     numbers();
+    reading();
 }

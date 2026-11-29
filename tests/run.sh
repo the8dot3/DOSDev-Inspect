@@ -16,7 +16,7 @@ INC="-I$R -I$R/tk -I$R/tk/host"
 DX=""
 for f in $(tr -d '\r' < "$R/FILES.RSP"); do
     case "$f" in
-    tk/*) ;;
+    tk/*|PICDOS.C) ;;                  # PICDOS.C knows DOS: tests/PICHOST.C stands in for it
     *) DX="$DX $R/$f" ;;
     esac
 done
@@ -31,7 +31,7 @@ mkdir "$W/tk" "$W/dx" "$W/t"
 (cd "$W/dx" && gcc -x c -std=c99 -pedantic $SAN -Wall -Wextra -Wno-missing-field-initializers $INC \
     -Dmain=dx_main -DDX_TEST -c $DX)
 # The tests use Linux's calls too (truncate, /proc), so they are gnu99.
-(cd "$W/t" && gcc -x c -std=gnu99 $SAN -Wall -Wextra -DDX_TEST $INC -c "$T"/T*.C "$T/DXTEST.C")
+(cd "$W/t" && gcc -x c -std=gnu99 $SAN -Wall -Wextra -DDX_TEST $INC -c "$T"/T*.C "$T/DXTEST.C" "$T/PICHOST.C")
 gcc $SAN -o "$W/dxtest" "$W"/tk/*.o "$W"/dx/*.o "$W"/t/*.o
 if [ -n "$DX_KEEP" ]; then cp "$W/dxtest" "$DX_KEEP"; fi
 "$W/dxtest" "$W/files"
