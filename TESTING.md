@@ -1,4 +1,4 @@
-# Testing DX 0.1 by hand
+# Testing DX 0.2 by hand
 
 These are the checks to do in DOS, in DOSDev, with a real screen and a
 mouse. The automatic tests (`make test`) run DX on Linux with a stand-in
@@ -15,11 +15,11 @@ Shift. **Enter**, **Esc**, **Tab**, **F1** to **F10**, **PgUp**,
 **PgDn**, **Home**, **End** and the arrows are the keys with those
 names. "Type 1A0" means type those letters, then press Enter.
 
-You need the file `dx-0.1.ddev` (in `dist/` of this repository).
+You need the file `dx-0.2.ddev` (in `dist/` of this repository).
 
 ## A. Adding DX
 
-1. In DOSDev, choose Modules > Add a package, and pick `dx-0.1.ddev`.
+1. In DOSDev, choose Modules > Add a package, and pick `dx-0.2.ddev`.
    You should see DX listed as added.
 2. Open the Workbench and type `DX`.
    You should see a menu bar (File, View, Search, Help), a window, and
@@ -107,25 +107,64 @@ You need the file `dx-0.1.ddev` (in `dist/` of this repository).
     It says "Kind: Text.", the number of lines, the longest line, and
     "Line ends: CR LF." Press **Enter**.
 
-## E. 50 lines, and a large file
+## E. Screen sizes, and a large file
 
-26. Choose View > 50 lines.
-    The screen has 50 rows. The window fills them down to the status row
-    and the last row. Press **F2**: the panel and the bytes still fit,
-    every row inside its frame. Press **F2** again.
-27. Choose View > 50 lines again.
-    The screen is back to 25 rows.
+26. Choose View > Screen size.
+    A list of the sizes the display has: 80 x 25, 43 and 50, and the
+    VESA ones up to 132 x 60, the one in use marked. Pick 132 x 43 and
+    press **Enter**.
+    The screen has 132 columns and 43 rows. The bytes view has 24 bytes
+    a row. Press **F2**: the panel at the right, and 16 bytes a row
+    beside it, every row inside its frame. Press **F2** again.
+27. Press **Alt+X**, then type `DX E:\BIN\DX.EXE` again.
+    DX starts at 132 x 43: it kept the size in `DX.CFG` beside `DX.EXE`.
+    Choose View > Screen size, pick 80 x 25.
 28. Open the largest file you have (a big `.EXE`, or a file over 1 MB).
     Press **F7**, type something that is not in it, such as `qqqqzzzz`,
     and press **Esc** while "Searching. Esc stops it." shows.
-    A message says the search was stopped.
-29. Press **Alt+X**.
-    You are back at the DOS prompt, with the screen, its colours and its
-    lines as they were before DX.
+    A message says the search was stopped. Press **F7** again, type
+    `qqqqzzzz`, and while it searches press **Right** three times (not
+    Esc). When the search ends, the cursor moves three bytes: the keys
+    waited.
 
-## F. What to write down
+## F. Pictures
+
+You need a few pictures: a BMP of 256 colours, a BMP of millions of
+colours (24 bits), a PCX, and one larger than 800 x 600. Paint programs
+save them; DOSDev's graphics projects may have some.
+
+29. Open the 256-colour BMP, and press **F2**.
+    The panel's bottom edge says "F9 shows the picture". The last row
+    shows "F9 Show".
+30. Press **F9**.
+    The screen goes to a graphics mode, and shows the picture, in the
+    middle if it is smaller than the screen, on black. Check the colours.
+31. Press **Esc**.
+    DX's text screen comes back as it was: the panel, the colours, the
+    mouse pointer.
+32. Do the same with the 24-bit BMP and the PCX.
+    The 24-bit picture's colours are close, with bands where it shades
+    smoothly (DX has 256 colours for it).
+33. Open the large picture, and press **F9**.
+    It shows whole, made smaller by a whole number. Press **+**, then
+    the arrows, **PgDn**, **Home** and **End**: the picture at its full
+    size, moving. **-** goes back. **Esc**.
+34. Make a cut-short picture: at the DOS prompt, copy the first part of
+    a BMP, for example in DE, or ask for one. Open it, press **F9**.
+    The part that is there shows; the rest is black.
+35. Open a text file, and press **F9**.
+    A message says DX shows BMP and PCX pictures. Open a GIF if you have
+    one: About the file says GIF pictures are not shown in DX 0.2.
+36. At 132 x 50 (View > Screen size), show a picture and come back.
+    The text screen is 132 x 50 again, as it was.
+37. Press **Alt+X**, then type `DIR`.
+    DOS's own screen and text, as they were before DX.
+
+## G. What to write down
 
 - Anything that drew outside a frame, or over another window.
-- Colours that are hard to read, at 25 or 50 lines.
+- Colours that are hard to read, at every size.
 - Keys that did not do what the key row or the manual says.
-- How long Find, Ctrl+End and F4 took on the largest file.
+- How long Find, Ctrl+End and F4 took on the largest file, and how
+  long F9 took to show the largest picture.
+- A picture that looked wrong: which file, and what you saw.

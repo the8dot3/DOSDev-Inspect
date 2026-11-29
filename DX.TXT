@@ -1,11 +1,11 @@
 DX, the DOSDev file inspector
 =============================
 
-Version 0.1. DX shows the bytes of a file: in hex beside their
+Version 0.2. DX shows the bytes of a file: in hex beside their
 characters, or as lines of text. For the kinds of file it knows, it
 lists the fields of the file's header, colours them in the bytes, and
-names the field the cursor is on. DX opens files for reading only. It
-never changes a file.
+names the field the cursor is on. It shows BMP and PCX pictures. DX
+opens files for reading only. It never changes a file.
 
 This manual is also inside DX: press F1. In it, Enter opens a topic,
 Left and Right go to the topic before or after, and Esc goes back.
@@ -37,7 +37,9 @@ status row; the last row lists keys. A press of the mouse on a key in
 the last row does what the key does.
 
 DX starts in the bytes view. F4 changes to the text view and back. F2
-shows the fields panel at the right, and hides it again.
+shows the fields panel at the right, and hides it again. For a picture
+DX can show, F9 shows it, and the last row lists F9 Show in place of
+F10 Menu (F10 still opens the menus).
 
 View > Screen size lists the sizes the display can show: 80 x 25, 43
 and 50 on a VGA, and the VESA text modes the card has, up to 132 x 60.
@@ -177,6 +179,49 @@ cut by the end of the file, "(the file has 58)" where a header gives
 another size, "(more than the file holds)" for a length that runs past
 the end, and so on.
 
+The picture view
+----------------
+
+For BMP and PCX pictures, View > Picture (F9) shows the picture on the
+whole screen, in a graphics mode of 256 colours. DX gives the text
+screen up, draws the picture, and waits for a key. Esc, Enter or Ctrl+C
+brings the text screen back, as it was.
+
+  Arrows               move an eighth of the screen
+  PgUp, PgDn           move a screen up or down
+  Home, End            the left edge and top, or the right edge
+  + and -              show more of the picture's pixels, or fewer
+
+DX uses the smallest of these modes that holds the picture: 320 x 200
+(every VGA), 640 x 480 and 800 x 600 (if the VESA BIOS has them, with
+256 colours). A picture that is smaller is in the middle of the screen.
+A picture larger than the largest is made smaller by a whole number:
+every second pixel, or every third, and so on, with no smoothing. + then
+shows more of its pixels, down to all of them, and the arrows move over
+it.
+
+What DX shows:
+
+  BMP   1, 4 and 8 bits a pixel, with their palette; 24 and 32 bits;
+        RLE8 compression; rows stored bottom-up or top-down; the old
+        OS/2 header. Not: 16 bits, RLE4, other compression.
+  PCX   8 bits a pixel with the palette at the end (or greys, if it has
+        none); 24 bits in 3 planes; 16 colours in 4 planes of 1 bit, or
+        in 4 bits; 2 colours. Not: 2 bits a pixel (CGA), others.
+  GIF   not in 0.2.
+
+A screen of 256 colours can't show every colour of a picture of 24 or
+32 bits. DX gives each pixel the nearest of a fixed palette: 6 steps of
+red, green and blue (216 colours) and 40 greys. There is no dithering,
+so smooth shading shows as bands.
+
+DX shows pictures of up to 4096 pixels a side, and 4,194,304 pixels in
+all (2048 x 2048, for one). It reads the whole picture into memory
+first, one byte a pixel; a box says "Reading the picture." meanwhile. A
+picture too large, or of a kind not shown, gives a message that says
+why, and the screen does not change. A picture cut short shows what
+there is; the rest is the background.
+
 About the file
 --------------
 
@@ -184,7 +229,8 @@ File > About the file says the file's name, its size, the kind DX takes
 it for, and why. For a DOS program it says whether a DJGPP program's
 COFF header follows. For text it says how many lines there are, how
 many bytes the longest has (without its line end), and whether lines end
-with CR LF, with LF, or with both.
+with CR LF, with LF, or with both. For a BMP or PCX picture it says
+whether F9 shows it, or why not; so does the fields panel's bottom edge.
 
 The kinds DX knows
 ------------------
@@ -221,7 +267,7 @@ The menus
 ---------
 
   File      Open (F3), About the file, Exit (Alt+X)
-  View      Fields (F2), Text view (F4), Screen size
+  View      Fields (F2), Text view (F4), Picture (F9), Screen size
   Search    Find (F7), Find again (Shift+F7), Go to (F5)
   Help      Manual (F1), About DX
 
@@ -241,3 +287,6 @@ text.
 
 DX shows the header of the first file in a ZIP, gzip or tar archive,
 not the files inside.
+
+The picture view needs memory for the picture, one byte a pixel, and
+for the screen. On a slow PC a large picture takes a while to read.

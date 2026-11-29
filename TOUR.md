@@ -32,7 +32,11 @@ Contents
 12. [FMTMISC.C: chunks, and text](#12-fmtmiscc-chunks-and-text)
 13. [PANEL.C: the fields panel](#13-panelc-the-fields-panel)
 14. [MAIN.C: a TK program](#14-mainc-a-tk-program)
-15. [The tests, and how to add one](#15-the-tests-and-how-to-add-one)
+15. [OPTIONS.C: options in a file](#15-optionsc-options-in-a-file)
+16. [PICBMP.C: pixels from a file](#16-picbmpc-pixels-from-a-file)
+17. [PICPCX.C: run-length decoding](#17-picpcxc-run-length-decoding)
+18. [PICVIEW.C and PICDOS.C: from text mode to graphics and back](#18-picviewc-and-picdosc-from-text-mode-to-graphics-and-back)
+19. [The tests, and how to add one](#19-the-tests-and-how-to-add-one)
 
 How the files fit together: `MAIN.C` gives TK its menus and its three
 functions, draw, command and key. Draw asks `HEXVIEW.C` or `TEXTVIEW.C`
@@ -68,6 +72,14 @@ first met.
 | `...` and `va_list` | a function that takes any number of values | 8, `dx_add` |
 | `extern` | "this is defined in another file" | 8, `FORMAT.H` |
 | `argc`, `argv` | the command line | 14 |
+| `sscanf` | read numbers out of a text | 15 |
+| `memcpy` | copy bytes from one place in memory to another | 2, `dx_read` |
+| `malloc`, `free` | memory of a size known only when the program runs | 16 |
+| a nested `?:` | a choice of three | 16, `pixel` |
+| a struct that holds a buffer | state kept between calls of a reader | 17, `Runs` |
+| `do ... while` | a loop that runs at least once | 18, `dx_picture` |
+| a `union` (`__dpmi_regs`) | one place in memory, seen as words or as bytes | 18 |
+| `outportb` | a byte to one of the PC's ports | 18 |
 
 Six more are everywhere, so here is each with a line of DX's code:
 
@@ -239,6 +251,11 @@ forwards does; a test checks it (`buffer_edges` in `tests/TFILE.C`).
 The second `if` asks `off - buf_start >= DX_BUF`, not
 `off >= buf_start + DX_BUF`: near 2 GB, `buf_start + DX_BUF` could be
 more than a `long` holds, and the subtraction can't be.
+
+For many bytes at once (a picture's rows), `dx_read` asks `dx_byte` for
+the first byte of each piece, which reads that piece, then copies as
+much of it as is wanted with `memcpy(out + done, buf + at, ...)`: a copy
+of many bytes in one call, instead of a call a byte.
 
 The third `if` is the one that keeps DX safe. `fread` may give fewer
 bytes than asked: at the end of the file, or when the file has shrunk
@@ -539,7 +556,9 @@ it with the largest offsets there are.
 ```
 
 The tests pass one that counts how often it is asked; `FIND.C`'s dialog
-passes `esc_pressed`, which asks TK whether Esc is waiting. Every 65536
+passes `esc_pressed`, which asks TK with `tk_peek` which key is waiting,
+and takes it only if it is Esc: any other key waits, and does what it
+does when the search ends. Every 65536
 places is often enough to feel at once, and rare enough to cost
 nothing. `&&` stops at the first part that is false, so `stop()` is
 called only after a multiple of 65536 places, and only when it is not
@@ -816,11 +835,13 @@ Fields does, because the item says its key is `TK_F2`. The key row's
 F4 has two items, each with a `shown` function (`in_bytes`, `in_text`),
 so it says "F4 Text" or "F4 Bytes".
 
-**The order of keys.** TK gives a key to the menus first, then to the
-program's `key`, then to the menu items' keys. So `key` returns 0 for a
-key it does not use (F2, Alt+X), and TK goes on with it. The panel's
-`panel_key` once returned 1 for every key, and Alt+X stopped working in
-the panel: a test found it.
+**The order of keys.** TK gives a key to the menus first, then to a
+menu item whose key is an F key or has Ctrl or Alt, then to the
+program's `key`, then to the other items' keys. So F2 and Alt+X work
+whatever `key` does. (In TK 0.1, `key` came before every item's key;
+DX's `panel_key` once returned 1 for every key, and Alt+X stopped
+working in the panel. A test found it, and TK 0.2 changed its order.)
+`key` still returns 0 for a key it does not use.
 
 **The command line.** `main(int argc, char **argv)`: `argc` counts the
 words typed, the program's name first; `argv[1]` is the file's name. A
@@ -835,13 +856,246 @@ ends it when memory runs out), C's `exit` closes every open file.
 bytes view.
 
 
-## 15. The tests, and how to add one
+## 15. OPTIONS.C: options in a file
+
+**The problem.** The screen size chosen in View > Screen size should
+still be there the next time DX starts.
+
+**The answer.** A small settings file, `DX.CFG`, beside `DX.EXE`, in the
+`.ini` form TK reads and writes: a `[screen]` section with a line
+`size = 132x43`. DOS gives a program its own path in `argv[0]`, so
+`find_cfg` takes that path up to its last `\`, `/` or `:` and adds
+`DX.CFG`.
+
+Reading the size back is `sscanf`, `scanf` on a text:
+
+```c
+        if (v && sscanf(v, "%dx%d", &cols, &rows) == 2 && (cols != tk_cols || rows != tk_rows))
+```
+
+`%d` reads a number, the `x` must be there, and `sscanf` answers how
+many numbers it read: 2 means the line was right. `&cols` is where
+`cols` is, so `sscanf` can put the number there.
+
+**Best effort.** Saving can fail: DX may run from a CD, or a folder it
+may not write to. Then the size is not kept, and DX says nothing: the
+file you are looking at is fine, and nothing you asked for has gone
+wrong. A test runs DX from a folder that does not exist.
+
+**Exercise.** Keep whether the fields panel is shown in `DX.CFG` too.
+
+
+## 16. PICBMP.C: pixels from a file
+
+**The problem.** A BMP's header (lesson 10) says how big the picture is
+and how its pixels are kept. To show it, every pixel must become a
+colour number, 0 to 255, for a screen of 256 colours.
+
+**The palette.** A picture of 8 bits or fewer a pixel keeps a palette
+after its headers: for each colour number, 4 bytes, blue, green, red
+and one not used. A pixel is only its number. `palette` reads them into
+DX's own order, red, green, blue:
+
+```c
+        pal[3 * i] = (unsigned char)dx_byte(at + 2);
+        pal[3 * i + 2] = (unsigned char)dx_byte(at);
+```
+
+**Rows padded to 4 bytes.** Each stored row takes a whole number of
+4-byte words. A row of 3 pixels of 8 bits is 24 bits, which is one
+word: 4 bytes, the last not used. In C:
+
+```c
+    p->line = (p->w * p->bits + 31) / 32 * 4;   /* bits, rounded up to whole 32-bit words, in bytes */
+```
+
+Adding 31 before dividing by 32 rounds up: 24 bits give 55 / 32 = 1
+word, 32 bits give 63 / 32 = 1, 33 bits give 64 / 32 = 2.
+
+**Rows stored bottom-up.** The first row in the file is the picture's
+bottom row, unless the height is below 0. So picture row y (0 at the
+top) is stored row:
+
+```c
+        long stored = p->top_down ? y : p->h - 1 - y, have;
+```
+
+**Pixels that share a byte.** At 4 bits a pixel, a byte holds two: the
+left one in the top 4 bits. `buf[x / 2] >> 4` brings those down;
+`& 15` (binary 1111) keeps the bottom 4:
+
+```c
+        return x / 2 >= have ? -1 : x % 2 ? buf[x / 2] & 15 : buf[x / 2] >> 4;
+```
+
+That is two `?:` in one: if the byte is not there, -1; else, for an odd
+x, the bottom half, and for an even x, the top half.
+
+**Memory for a row.** A row of a picture 4096 pixels wide at 32 bits is
+16 KB. DX does not know the size when it is compiled, so `rows` asks for
+it when it runs: `malloc(p->line)` gives that many bytes (or NULL if
+there are none), and `free(buf)` gives them back, on every way out.
+`dx_read` (FILE.C) fills the row in one call, through FILE.C's piece,
+instead of one call to `dx_byte` a byte.
+
+**More colours than 256.** A pixel of 24 bits is its own blue, green
+and red. DX shows it in the nearest colour of a fixed palette
+(PICTURE.C): 6 steps of each, 216 colours, and 40 greys. Working out
+the nearest for every pixel is slow on a 386, so `dx_pic_quick` keeps
+the answers for 32 steps of each in a table of 32768, filled once:
+
+```c
+    return table[(r >> 3) << 10 | (g >> 3) << 5 | b >> 3];
+```
+
+`r >> 3` keeps the top 5 bits of red (0 to 31); `<< 10` moves them up
+past 10 bits for green and blue; `|` joins the three into one number,
+0 to 32767.
+
+**Exercises.**
+
+1. Work out `line` for a picture 5 pixels wide at 1, 4, 8 and 24 bits.
+   Check one with a test in `tests/TPIC.C`.
+2. Add 16-bit BMPs: 5 bits each of red, green, blue, the top bit not
+   used. `dx_pic_quick` takes 8-bit values, so shift each up by 3.
+
+
+## 17. PICPCX.C: run-length decoding
+
+**The problem.** A PCX's rows are coded so that a run of the same byte
+takes two bytes: a count, and the byte. A byte of C0h or more is a
+count (its low 6 bits, `b & 0x3F`); the next byte is repeated that many
+times. Any other byte stands for itself. 05 05 05 05 is `C4 05`, and a
+byte that is C0h or more itself must be written as a run of one:
+`C1 F0`.
+
+**A reader that remembers.** The decoder asks for one byte at a time,
+and a run may give it many. So the reader keeps, between calls, how
+many bytes of the run are left: a struct, `Runs`, passed by pointer,
+and a function that answers the next byte:
+
+```c
+static int next(Runs *r)
+{
+    while (r->left == 0) {
+        int b = take(r);
+        if (b < 0)
+            return -1;
+        if (!r->rle || b < 0xC0)
+            return b;
+        r->left = b & 0x3F;
+        r->value = take(r);
+        if (r->value < 0)
+            return -1;
+    }
+    r->left--;
+    return r->value;
+}
+```
+
+The `while` handles a count of 0 (the byte C0h): no byte at all, so it
+reads on. Each turn reads at least one byte of the file, so the loop
+ends. `take` reads the file 512 bytes at a time into the struct's own
+buffer, with `dx_read`.
+
+**Planes.** A row of a 16-colour PCX is four rows of bits, one for each
+bit of the colour number. Pixel x is bit 7 - x % 8 of byte x / 8 in
+each plane, and plane k gives bit k of the number:
+
+```c
+        c |= ((buf[k * bpl + x / 8] >> (7 - x % 8)) & 1) << k;
+```
+
+So DX reads a whole row, all its planes, before it makes any pixel. A
+row the file does not hold whole is left blank.
+
+**Exercise.** Write a PCX encoder in a test: from a row of bytes to its
+runs. Check that `dx_pcx_decode` gives the row back.
+
+
+## 18. PICVIEW.C and PICDOS.C: from text mode to graphics and back
+
+**The problem.** DX runs in text mode, with TK drawing its cells. To
+show a picture, the screen must change to a graphics mode, show the
+picture's pixels, and then go back to text, exactly as it was: the
+size, the colours of the theme, the mouse, every cell.
+
+**Which mode.** `dx_pic_choose` takes the smallest mode that holds the
+picture. If none does, it takes the largest and the smallest whole
+step s that makes the picture fit:
+
+```c
+    while ((w + s - 1) / s > modes[i].w || (h + s - 1) / s > modes[i].h)
+```
+
+(`(w + s - 1) / s` is w / s rounded up: the screen pixels it takes.)
+Showing every s-th pixel is "nearest pixel": quick, and no smoothing.
+
+**The loop.** Draw, read a key, act on it, until a key says stop:
+
+```c
+        do {
+```
+
+`do { ... } while (...)` is a loop whose test comes after its body, so
+the picture is drawn once before the first key is read.
+
+**Giving TK's screen up.** TK owns the screen while DX runs. TK 0.2 has
+two calls for this: `tk_screen_give` puts the screen back as DOS had it
+(as before running another program), and `tk_screen_take` takes it
+again, from whatever mode the program left, and draws everything. In
+between, TK still reads the keys, and if DX crashed, TK would put text
+mode back. `dx_gfx_enter` begins:
+
+```c
+    tk_screen_give();
+```
+
+**The video BIOS.** DJGPP's programs run in protected mode; the BIOS
+runs in real mode. `__dpmi_int` calls a BIOS interrupt from protected
+mode, with the processor's registers in a `__dpmi_regs`. That is a
+`union`: one place in memory that can be seen as words (`r.x.ax`) or
+as bytes (`r.h.ah`, `r.h.al`), as the processor's registers can.
+Setting mode 13h is AH = 00h, AL = 13h, interrupt 10h:
+
+```c
+        r.x.ax = 0x0013;               /* AH=00h: set mode AL */
+        __dpmi_int(0x10, &r);
+```
+
+**The palette** is set at the VGA's ports: the first colour's number to
+port 3C8h, then red, green and blue to 3C9h, 6 bits each, so each value
+is divided by 4 (`>> 2`):
+
+```c
+        outportb(0x3C9, pal[i] >> 2);  /* the VGA's colours have 6 bits */
+```
+
+**The screen's memory.** In mode 13h the screen is 64,000 bytes at
+A0000h, a byte a pixel: `dosmemput` copies the frame there. The VESA
+modes have more pixels than 64 KB, and show them through a window of
+64 KB at A0000h: the program says which part of the screen's memory
+the window shows (AX=4F05h, a "bank"), then writes that part. A row that
+crosses the window's end goes in two pieces.
+
+**Exercises.**
+
+1. With only mode 13h, which step does a picture of 1000 x 300 get?
+   Work it out, then check it with a test in `choosing`.
+2. Add a key that shows the picture at the next larger step without the
+   limit of `fit`, and see what `clamp` does.
+
+
+## 19. The tests, and how to add one
 
 `make test` runs `tests/run.sh`. It compiles DX's files (as plain C99,
 with every warning), TK's files, and TK's stand-in for the screen,
 keys and files (`tk/host/TKHOST.C`), with the address and
 undefined-behaviour sanitizers, and runs `tests/DXTEST.C`, which runs
-each group: `TFILE.C`, `THEX.C`, `TTEXT.C`, `TFORMAT.C`, `TMAIN.C`.
+each group: `TFILE.C`, `THEX.C`, `TTEXT.C`, `TFORMAT.C`, `TPIC.C`,
+`TMAIN.C`. `PICDOS.C` is left out: `tests/PICHOST.C` stands in for the
+graphics screen, keeping the mode, the palette and the last frame drawn,
+so a test can look at the pixels F9 drew.
 
 Each test makes the files it needs (`t_make`), so nothing depends on
 files lying about. A check is `CHECK(condition, "what it shows")`: a

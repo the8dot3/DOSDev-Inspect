@@ -46,11 +46,11 @@ shows BMP and PCX pictures.
      shown; bigger ones get a message, not a mode change.
    - The fields panel and About the file say whether the picture can be
      shown, and why not.
-5. **Leaving the text screen.** TK 0.2 has no public call to give the
-   screen back without running a program. DX does it in one small pair
-   of functions in `PICDOS.C` (set the text mode it found again, then
-   `tk_set_size` to let TK take its screen again), and asks TK for a
-   pair of calls to put in their place.
+5. **Leaving the text screen.** TK 0.2 (at 4617066) has
+   `tk_screen_give` and `tk_screen_take`, added for DX: `PICDOS.C`
+   gives TK's screen up before it sets a graphics mode, and takes it
+   back after. (Before they were there, DX had a stop-gap of its own,
+   which is gone.)
 6. **Documents.** The manual, README, CHANGES (0.2), TESTING, and three
    new lessons in TOUR.md: pixels from a file; PCX's run lengths; from
    text mode to graphics and back.

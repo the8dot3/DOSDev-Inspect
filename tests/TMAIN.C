@@ -369,7 +369,7 @@ static void help(void)
     CHECK(t_snap_has("Manual") && t_snap_has("About DX"), "the Help menu: Manual and About DX");
     t_reset();
     run(p, "<Alt-H>a<Snap>\n");
-    CHECK(t_snap_has(" About DX ") && t_snap_has("DX 0.1, the DOSDev file inspector"), "Help > About DX: its name and version");
+    CHECK(t_snap_has(" About DX ") && t_snap_has("DX 0.2, the DOSDev file inspector"), "Help > About DX: its name and version");
 }
 
 /* DX at a screen size, with or without the panel: every frame whole. */

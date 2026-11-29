@@ -1,5 +1,28 @@
 # What changed in DX
 
+## 0.2
+
+2026-11-29.
+
+- The picture view (F9): BMP (1, 4, 8, 24, 32 bits, RLE8, bottom-up and
+  top-down, the old header) and PCX (8 bits, 24 bits in 3 planes, 16
+  colours, 2 colours) in VGA mode 13h, or VESA 640 x 480 and 800 x 600
+  through the 64 KB window. The smallest mode that holds the picture,
+  else every second (third ...) pixel; arrows to move, + and - to zoom.
+  24 and 32 bits through a fixed palette of a 6x6x6 cube and 40 greys.
+  The fields panel and About the file say whether F9 shows a picture, or
+  why not. GIF is not shown.
+- View > Screen size (any size TK can set, up to 132 x 60) in place of
+  View > 50 lines, kept in `DX.CFG` beside `DX.EXE`.
+- The bytes view has as many bytes a row as fit, in 8s: 24 at 132
+  columns, 16 beside the fields panel there.
+- On TK 0.2: a long search leaves the keys typed meanwhile waiting; the
+  status row and the window's foot are TK's; the fields' colours are
+  TK's colours for marking data; TK draws the mouse pointer in every
+  size.
+- `dx_read`: many bytes at once through FILE.C's one piece.
+
+
 ## 0.1
 
 2026-11-28. The first version, with one round of fixes after review.

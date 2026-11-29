@@ -1,8 +1,8 @@
 Begin3
 Title:          DX
-Version:        0.1
-Entered-date:   2026-11-28
-Description:    The DOSDev file inspector: the bytes of a file, in hex or as text
+Version:        0.2
+Entered-date:   2026-11-29
+Description:    The DOSDev file inspector: the bytes of a file, in hex or as text, and BMP and PCX pictures
 Keywords:       hex viewer, file inspector, file formats, DOS, DOSDev
 Author:         DOSDev
 Maintained-by:  DOSDev

@@ -84,7 +84,7 @@ $(DDEV): $(OUT)/pkg/DX.EXE $(PKGDEPS)
 > rm -rf $(OUT)/ddev $@
 > mkdir -p $(OUT)/ddev/dx/drive-e/BIN $(OUT)/ddev/dx/docs/DX $(OUT)/ddev/dx/docs/sources/DX
 > printf '%s\n' '[module]' 'format = 1' 'id = dx' 'name = DX, the DOSDev file inspector' 'category = dos-tools' \
-    'description = DX, a file inspector for DOS: the bytes of any file in hex or as text, with the header fields of ten kinds of file. E:\BIN\DX.EXE; type DX NAME in the Workbench.' \
+    'description = DX, a file inspector for DOS: the bytes of any file in hex or as text, the header fields of ten kinds of file, and BMP and PCX pictures. E:\BIN\DX.EXE; type DX NAME in the Workbench.' \
     'version = $(VERSION)' 'origin = yours' 'order = 46' '' \
     '[package]' 'contents = full' 'author = DOSDev' 'license = GPL version 2 or later' > $(OUT)/ddev/dx/module.ini
 > cp $(OUT)/pkg/DX.EXE $(OUT)/ddev/dx/drive-e/BIN/DX.EXE

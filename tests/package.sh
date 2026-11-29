@@ -54,7 +54,7 @@ format = 1
 id = dx
 name = DX, the DOSDev file inspector
 category = dos-tools
-description = DX, a file inspector for DOS: the bytes of any file in hex or as text, with the header fields of ten kinds of file. E:\BIN\DX.EXE; type DX NAME in the Workbench.
+description = DX, a file inspector for DOS: the bytes of any file in hex or as text, the header fields of ten kinds of file, and BMP and PCX pictures. E:\BIN\DX.EXE; type DX NAME in the Workbench.
 origin = yours
 order = 46
 contents = full
@@ -78,7 +78,7 @@ for f in drive-e/BIN/DX.EXE docs/DX/DX.TXT docs/DX/LICENSE docs/sources/DX/Makef
 done
 check "the package's DX.TXT is DX.TXT" cmp -s "$P/docs/DX/DX.TXT" "$R/DX.TXT"
 check "the package's LICENSE is LICENSE" cmp -s "$P/docs/DX/LICENSE" "$R/LICENSE"
-for f in $(tr -d '\r' < "$R/FILES.RSP") DX.H FORMAT.H MANUAL.H; do
+for f in $(tr -d '\r' < "$R/FILES.RSP") DX.H FORMAT.H PICTURE.H MANUAL.H; do
     check "the package's source has $f as it is" cmp -s "$P/docs/sources/DX/$f" "$R/$f"
 done
 out="$(cd "$P/docs/sources/DX" && find . -name build -o -name .git -o -name dist -o -name docs)"
