@@ -42,6 +42,15 @@ static int size_ok(DX_PicInfo *p)
     return 0;
 }
 
+/* Compression type 3, "bit fields", gives three masks at 54: which bits
+ * of a pixel are red, green and blue. With 00FF0000, 0000FF00 and
+ * 000000FF, a 32-bit pixel is blue, green, red and a byte more, as with
+ * no compression: most programs write their 32-bit BMPs so. */
+static int standard_masks(void)
+{
+    return dx_u32(54) == 0x00FF0000UL && dx_u32(58) == 0x0000FF00UL && dx_u32(62) == 0x000000FFUL;
+}
+
 /* The header: the old 12-byte one (16-bit sizes, 3-byte colours) or
  * Windows' 40 bytes and longer. */
 int dx_bmp_info(DX_PicInfo *p)
@@ -49,7 +58,7 @@ int dx_bmp_info(DX_PicInfo *p)
     unsigned long hs = dx_u32(14), comp = 0, colours = 0;
     p->kind = DX_PIC_BMP;
     p->planes = 1;
-    if (!dx_has(0, 26) || (hs != 12 && hs < 40))
+    if (!dx_has(0, 26) || (hs != 12 && hs < 40) || hs > 124)   /* 124: the longest, Windows' fifth */
         return refuse(p, "The BMP header is cut short, or of a size DX does not know.", "header not known");
     if (hs == 12) {
         p->w = dx_u16(18);
@@ -77,6 +86,10 @@ int dx_bmp_info(DX_PicInfo *p)
     }
     if (comp == 2)
         return refuse(p, "A BMP compressed with RLE4 is not shown.", "RLE4 is not shown");
+    if (comp == 3 && p->bits == 32 && standard_masks())
+        comp = 0;                      /* bit fields that say what no compression says: the same pixels */
+    if (comp == 1 && p->top_down)
+        return refuse(p, "An RLE8 BMP stored with its top row first is not shown: RLE8 is bottom-up.", "RLE8 top-down");
     if (comp > 1 || (comp == 1 && p->bits != 8)) {
         snprintf(p->why, sizeof p->why, "A compressed BMP of type %lu is not shown.", comp);
         snprintf(p->brief, sizeof p->brief, "type %lu is not shown", comp);
@@ -113,51 +126,59 @@ static void palette(const DX_PicInfo *p, unsigned char pal[768])
     }
 }
 
-/* Pixel x of a stored row, whose first have bytes are in buf: its colour
- * number, or -1 if the file does not hold all of it. */
+/* Pixel x of a stored row of 1, 4 or 8 bits, whose first have bytes are
+ * in buf: its colour number, or -1 if the file does not hold it. */
 static int pixel(const DX_PicInfo *p, const unsigned char *buf, long have, long x)
 {
-    long at;
     if (p->bits == 8)
         return x < have ? buf[x] : -1;
     if (p->bits == 4)
         return x / 2 >= have ? -1 : x % 2 ? buf[x / 2] & 15 : buf[x / 2] >> 4;
-    if (p->bits == 1)
-        return x / 8 >= have ? -1 : (buf[x / 8] >> (7 - x % 8)) & 1;
-    at = x * (p->bits / 8);            /* 24 or 32 bits: blue, green, red */
-    if (at + 3 > have)
-        return -1;
-    return dx_pic_quick(buf[at + 2], buf[at + 1], buf[at]);
+    return x / 8 >= have ? -1 : (buf[x / 8] >> (7 - x % 8)) & 1;
 }
 
-/* Row by row, each read whole with dx_read into buf. The stored row of
- * picture row y is y counted from the bottom, unless the picture is
- * top-down. A row past the file's end is left blank; it is compared as a
- * distance (y x line against what is left after data), so a lying offset
- * can't make it overflow. */
+/* One row of 24 or 32 bits: a pointer walks the row's bytes, blue,
+ * green, red (and one more for 32 bits), and each pixel is the nearest
+ * colour of DX's fixed palette. No call and no test of the bits a pixel
+ * inside the loop: this is where a large picture spends its time. */
+static void true_colour(unsigned char *out, const unsigned char *in, long have, long w, int step)
+{
+    long x, n = have < 3 ? 0 : (have - 3) / step + 1;   /* the pixels whose 3 bytes are all there */
+    if (n > w)
+        n = w;
+    for (x = 0; x < n; x++, in += step)
+        out[x] = (unsigned char)dx_pic_near(in[2], in[1], in[0]);
+}
+
+/* The stored rows in the order the file holds them, each read whole
+ * with dx_read into buf: reading the file forwards uses each piece of
+ * FILE.C's window once. Stored row s is picture row h - 1 - s (bottom
+ * row first), or s for a top-down picture. Rows past the file's end stay
+ * blank; the test is a distance (s x line against what is left after
+ * data), so a lying offset can't make it overflow. */
 static int rows(const DX_PicInfo *p, unsigned char *pix)
 {
-    long y, x;
+    long stored, x;
     unsigned char *buf;
     if (p->data >= dx_size())
         return 0;
     buf = malloc((size_t)p->line);
     if (!buf)
         return -1;
-    for (y = 0; y < p->h; y++) {
-        long stored = p->top_down ? y : p->h - 1 - y, have;
-        if (stored * p->line >= dx_size() - p->data)
-            continue;
-        have = dx_read(p->data + stored * p->line, buf, p->line);
-        if (p->bits == 8) {            /* a byte a pixel: the row as it is */
-            memcpy(pix + y * p->w, buf, (size_t)(have < p->w ? have : p->w));
-            continue;
-        }
-        for (x = 0; x < p->w; x++) {
-            int c = pixel(p, buf, have, x);
-            if (c >= 0)
-                pix[y * p->w + x] = (unsigned char)c;
-        }
+    for (stored = 0; stored < p->h && stored * p->line < dx_size() - p->data; stored++) {
+        long y = p->top_down ? stored : p->h - 1 - stored;
+        long have = dx_read(p->data + stored * p->line, buf, p->line);
+        unsigned char *out = pix + y * p->w;
+        if (p->bits == 8)              /* a byte a pixel: the row as it is */
+            memcpy(out, buf, (size_t)(have < p->w ? have : p->w));
+        else if (p->bits >= 24)
+            true_colour(out, buf, have, p->w, p->bits / 8);
+        else
+            for (x = 0; x < p->w; x++) {
+                int c = pixel(p, buf, have, x);
+                if (c >= 0)
+                    out[x] = (unsigned char)c;
+            }
     }
     free(buf);
     return 0;

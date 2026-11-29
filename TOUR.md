@@ -913,12 +913,18 @@ Adding 31 before dividing by 32 rounds up: 24 bits give 55 / 32 = 1
 word, 32 bits give 63 / 32 = 1, 33 bits give 64 / 32 = 2.
 
 **Rows stored bottom-up.** The first row in the file is the picture's
-bottom row, unless the height is below 0. So picture row y (0 at the
-top) is stored row:
+bottom row, unless the height is below 0. DX reads the rows in the
+order the file holds them, so FILE.C's window moves forward and reads
+each piece once, and works out which picture row (0 at the top) each
+stored row is:
 
 ```c
-        long stored = p->top_down ? y : p->h - 1 - y, have;
+        long y = p->top_down ? stored : p->h - 1 - stored;
 ```
+
+Reading them in the picture's order, top row first, read the file
+backwards, and read most pieces three times: the review counted 676
+reads for a picture of 640 x 480; now 226 (a test counts them).
 
 **Pixels that share a byte.** At 4 bits a pixel, a byte holds two: the
 left one in the top 4 bits. `buf[x / 2] >> 4` brings those down;
@@ -940,24 +946,28 @@ instead of one call to `dx_byte` a byte.
 
 **More colours than 256.** A pixel of 24 bits is its own blue, green
 and red. DX shows it in the nearest colour of a fixed palette
-(PICTURE.C): 6 steps of each, 216 colours, and 40 greys. Working out
-the nearest for every pixel is slow on a 386, so `dx_pic_quick` keeps
-the answers for 32 steps of each in a table of 32768, filled once:
+(PICTURE.C): 6 steps of each, 216 colours, and 40 greys. A picture of
+640 x 480 is 307,200 pixels, so the work for each one counts on a 386.
+`dx_pic_near` (PICTURE.H) does it with two tables of 256 written into
+PICTURE.C, the step nearest each value and the grey nearest each mean,
+in place of divisions:
 
 ```c
-    return table[(r >> 3) << 10 | (g >> 3) << 5 | b >> 3];
+    return dx_pic_step[r] * 36 + dx_pic_step[g] * 6 + dx_pic_step[b];
 ```
 
-`r >> 3` keeps the top 5 bits of red (0 to 31); `<< 10` moves them up
-past 10 bits for green and blue; `|` joins the three into one number,
-0 to 32767.
+It is `static inline`: the compiler puts its body in the loop that
+uses it, so there is no call for each pixel. A test compares it with
+the plain `dx_pic_nearest` for all 16,777,216 colours. The loop itself
+(`true_colour`) walks a pointer over the row read from the file, three
+or four bytes a pixel, with no test of the bits a pixel inside it.
 
 **Exercises.**
 
 1. Work out `line` for a picture 5 pixels wide at 1, 4, 8 and 24 bits.
    Check one with a test in `tests/TPIC.C`.
 2. Add 16-bit BMPs: 5 bits each of red, green, blue, the top bit not
-   used. `dx_pic_quick` takes 8-bit values, so shift each up by 3.
+   used. `dx_pic_near` takes 8-bit values, so shift each up by 3.
 
 
 ## 17. PICPCX.C: run-length decoding
@@ -1034,11 +1044,14 @@ Showing every s-th pixel is "nearest pixel": quick, and no smoothing.
 **The loop.** Draw, read a key, act on it, until a key says stop:
 
 ```c
-        do {
+        do {                           /* drawn first, then again only when the view changes */
 ```
 
 `do { ... } while (...)` is a loop whose test comes after its body, so
-the picture is drawn once before the first key is read.
+the picture is drawn once before the first key is read. `dx_pic_key`
+answers 0 to stop, 1 if the view changed, and 2 if it did not (a key
+that does nothing, or Right at the right edge), so a picture is drawn
+again only when there is something new to show.
 
 **Giving TK's screen up.** TK owns the screen while DX runs. TK 0.2 has
 two calls for this: `tk_screen_give` puts the screen back as DOS had it

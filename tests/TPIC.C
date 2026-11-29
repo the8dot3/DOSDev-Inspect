@@ -8,7 +8,7 @@
 #include "TESTS.H"
 #include "PICTURE.H"
 
-static unsigned char f[4000];          /* the file being made */
+static unsigned char f[20000];         /* the file being made */
 static long n;
 
 static void start(void) { memset(f, 0, sizeof f); n = 0; }
@@ -139,11 +139,42 @@ static void bmp_rle8(void)
           "...a run longer than the row, and a jump past the picture: cut, nothing written outside");
 }
 
-static void quick(void)
+/* How much work a picture is, counted so it can't grow unseen: pieces
+ * of the file read, and calls of dx_byte and dx_read. */
+static void work(void)
 {
-    CHECK(dx_pic_quick(255, 0, 0) == 180 && dx_pic_quick(0, 0, 255) == 5 && dx_pic_quick(128, 128, 128) == 236
-          && dx_pic_quick(0, 0, 0) == dx_pic_nearest(0, 0, 0) && dx_pic_quick(255, 255, 255) == dx_pic_nearest(255, 255, 255),
-          "dx_pic_quick: the table gives red, blue, grey, black and white as dx_pic_nearest does");
+    long x, reads, calls;
+    bmp_head(64, 64, 24, 0, 0);
+    for (x = 0; x < 64L * 64 * 3; x++)
+        u8((int)(x * 7 & 0xFF));
+    dx_open(t_make("WORK.BMP", f, n));
+    dx_pic_info(&info);
+    free(pix);
+    pix = malloc(64 * 64);
+    reads = dx_reads();
+    calls = dx_calls();
+    dx_pic_decode(&info, pix, pal);
+    CHECK(dx_reads() - reads <= (n + DX_BUF - 1) / DX_BUF, "a 24-bit BMP, stored bottom-up: each piece of the file read once");
+    CHECK(dx_calls() - calls <= 3 * 64, "...with a few calls a row, not one a byte");
+}
+
+/* The fast nearest colour (tables, inline in PICTURE.H) is the same as
+ * the plain one for every colour there is. */
+static void nearest_everywhere(void)
+{
+    int r, g, b, bad = 0;
+    for (r = 0; r < 256; r++)
+        for (g = 0; g < 256; g++)
+            for (b = 0; b < 256; b++)
+                if (dx_pic_near(r, g, b) != dx_pic_nearest(r, g, b))
+                    bad++;
+    CHECK(bad == 0, "dx_pic_near (tables) gives dx_pic_nearest's colour for all 16,777,216 colours");
+    {
+        unsigned char cube[768];
+        dx_pic_cube(cube);
+        CHECK(cube[0] == 0 && cube[1] == 0 && cube[2] == 0 && dx_pic_dark(cube) == 0,
+              "...and colour 0 of the fixed palette is black, so a 24-bit picture's border is black");
+    }
 }
 
 static void bmp_core(void)
@@ -162,7 +193,20 @@ static void bmp_refused(void)
     bmp_head(4, 4, 16, 0, 0);
     CHECK(picture("P16.BMP", 54) == -1 && strstr(info.why, "16"), "BMP, 16 bits: not shown, and why");
     bmp_head(4, 4, 32, 3, 0);
-    CHECK(picture("BF.BMP", 54) == -1 && strstr(info.why, "type 3"), "a compressed BMP of type 3: not shown");
+    le32(0xFF000000UL); le32(0x00FF0000UL); le32(0x0000FF00UL);
+    CHECK(picture("BF.BMP", n) == -1 && strstr(info.why, "type 3"), "bit fields with masks DX does not know: not shown");
+    bmp_head(1, 1, 32, 3, 0);
+    le32(0x00FF0000UL); le32(0x0000FF00UL); le32(0x000000FFUL);
+    f[10] = 66;
+    u8(255); u8(0); u8(0); u8(0);      /* blue */
+    CHECK(picture("BF32.BMP", n) == 0 && pix[0] == 5, "32-bit bit fields with the usual masks (00FF0000 ...): blue");
+    bmp_head(4, 4, 8, 0, 0);
+    f[14] = 200;
+    CHECK(picture("HS200.BMP", 54) == -1, "a header of 200 bytes: not one DX knows");
+    f[14] = f[15] = f[16] = f[17] = 0xFF;
+    CHECK(picture("HSMAX.BMP", 54) == -1, "...nor of 4294967295, and no overflow");
+    bmp_head(4, -4, 8, 1, 0);
+    CHECK(picture("RLETD.BMP", 54) == -1 && strstr(info.why, "top"), "RLE8 stored top row first: not shown, and why");
     bmp_head(4, 4, 4, 2, 16);
     CHECK(picture("RLE4.BMP", 54) == -1 && strstr(info.brief, "RLE4"), "RLE4: not shown");
     bmp_head(0, 4, 8, 0, 0);
@@ -241,6 +285,12 @@ static void pcx_others(void)
     u8(0xC1); u8(0xF0); u8(0x0F); u8(0x00); u8(0xC1); u8(0xFF);
     CHECK(picture("P16.PCX", n) == 0 && pix[0] == 9 && pix[3] == 9 && pix[4] == 10 && pix[7] == 10
           && pal[3 * 9] == 144 && pal[3 * 9 + 1] == 72, "PCX, 16 colours in 4 planes of 1 bit, the header's colours");
+    pcx_head(8, 1, 1, 4, 1);
+    memset(f + 16, 0, 48);             /* no colours in the header, as version 3 files have */
+    f[1] = 3;
+    u8(0); u8(0); u8(0); u8(0xC1); u8(0xFF);
+    CHECK(picture("EGA.PCX", n) == 0 && pix[0] == 8 && pal[3 * 9] == 85 && pal[3 * 9 + 2] == 255 && pal[3 * 14] == 255,
+          "a 16-colour PCX with no palette in its header: the standard EGA colours");
     pcx_head(8, 1, 1, 1, 2);
     u8(0xA5); u8(0);
     CHECK(picture("P2.PCX", n) == 0 && pix[0] == 1 && pix[1] == 0 && pix[7] == 1 && pal[3] == 255 && pal[0] == 0,
@@ -355,6 +405,11 @@ static void choosing(void)
     CHECK(dx_pic_choose(m, 3, 800, 600, &s) == 2 && s == 1, "800 x 600: 800 x 600");
     CHECK(dx_pic_choose(m, 3, 1000, 700, &s) == 2 && s == 2, "1000 x 700: 800 x 600, every second pixel");
     CHECK(dx_pic_choose(m, 1, 4000, 100, &s) == 0 && s == 13 && (4000 + s - 1) / s <= 320, "4000 wide in 13h alone: 1 in 13");
+    {
+        static const DX_Mode z[2] = { { 0x13, 320, 200 }, { 0x101, 0, 0 } };
+        CHECK(dx_pic_choose(z, 2, 4000, 3000, &s) == -1 && dx_pic_choose(z, 0, 10, 10, &s) == -1,
+              "a mode of no size, or none: -1, and no loop that never ends");
+    }
 }
 
 static void framing(void)
@@ -394,7 +449,7 @@ static void keys(void)
     v.fw = 320;
     v.fh = 200;
     v.scale = v.fit = 4;
-    CHECK(dx_pic_key(&v, '+') && v.scale == 3, "+ zooms in a step");
+    CHECK(dx_pic_key(&v, '+') == 1 && v.scale == 3, "+ zooms in a step: the view changed (1)");
     dx_pic_key(&v, '+');
     dx_pic_key(&v, '+');
     dx_pic_key(&v, '+');
@@ -408,6 +463,7 @@ static void keys(void)
     dx_pic_key(&v, TK_PGDN);
     dx_pic_key(&v, TK_PGDN);
     CHECK(v.ox == 1000 - 320 && v.oy == 700 - 200, "End, PgDn: the right edge and the bottom, no further");
+    CHECK(dx_pic_key(&v, TK_PGDN) == 2 && dx_pic_key(&v, TK_RIGHT) == 2, "...where nothing moves: unchanged (2), no redraw");
     dx_pic_key(&v, TK_HOME);
     CHECK(v.ox == 0 && v.oy == 0, "Home: the top left");
     dx_pic_key(&v, '-');
@@ -415,8 +471,8 @@ static void keys(void)
     dx_pic_key(&v, '-');
     dx_pic_key(&v, '-');
     CHECK(v.scale == 4, "- zooms out, to the whole picture and no further");
-    CHECK(!dx_pic_key(&v, TK_ESC) && !dx_pic_key(&v, TK_ENTER) && !dx_pic_key(&v, TK_CTRL | 'C') && dx_pic_key(&v, 'x'),
-          "Esc, Enter and Ctrl+C end it; other keys do not");
+    CHECK(!dx_pic_key(&v, TK_ESC) && !dx_pic_key(&v, TK_ENTER) && !dx_pic_key(&v, TK_CTRL | 'C') && dx_pic_key(&v, 'x') == 2,
+          "Esc, Enter and Ctrl+C end it (0); another key changes nothing (2)");
 }
 
 /* ---- F9 on the screen ------------------------------------------------------------------ */
@@ -436,10 +492,10 @@ static void showing(void)
     argv[2] = NULL;
     t_reset();
     t_gfx_reset();
-    t_keys("<F9><Right><Esc><Alt-X>");
+    t_keys("<F9><Right>x<Esc><Alt-X>");
     dx_main(2, argv);
-    CHECK(t_gfx_enters == 1 && t_gfx_leaves == 1 && t_gfx_mode.mode == 0x13 && t_gfx_shows == 2,
-          "F9 on a BMP: mode 13h, drawn, a key, drawn again, Esc: the text screen back");
+    CHECK(t_gfx_enters == 1 && t_gfx_leaves == 1 && t_gfx_mode.mode == 0x13 && t_gfx_shows == 1,
+          "F9 on a BMP: mode 13h, drawn once (Right and x move nothing), Esc: the text screen back");
     CHECK(t_gfx_frame && t_gfx_frame[99 * 320 + 160] == 2 && t_gfx_frame[0] == dx_pic_dark(t_gfx_pal),
           "...the picture in the middle of the screen, the background around");
     CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)") && t_has(1, "SHOW.BMP") && !t_given, "...and DX's screen as it was, TK's again");
@@ -449,7 +505,8 @@ static void showing(void)
     t_gfx_fail = 1;
     t_keys("<F9><Snap>\n<Alt-X>");
     dx_main(2, argv);
-    CHECK(t_snap_has("could not") && t_gfx_leaves == 0, "a mode the display won't set: a message, and DX goes on");
+    CHECK(t_snap_has("could not") && t_gfx_leaves == 0 && !t_given && t_has(1, "SHOW.BMP"),
+          "a mode the display won't set: TK's screen given and taken back, a message, and DX goes on");
 
     t_reset();
     t_gfx_reset();
@@ -457,6 +514,13 @@ static void showing(void)
     argv[1] = (char *)t_make("TEXT.TXT", "some text", 9);
     dx_main(2, argv);
     CHECK(t_snap_has("BMP and PCX") && t_gfx_enters == 0, "F9 on a text: a message says what can be shown");
+    t_reset();
+    t_gfx_reset();
+    t_keys("<F9><Snap>\n<F2><Alt-X>");
+    argv[1] = (char *)t_make("BLANK.TXT", "\n\x05\x01 a text after a blank line", 30);
+    dx_main(2, argv);
+    CHECK(t_snap_has("and this is neither") && !t_snap_has("PCX window") && t_find("PCX") < 0,
+          "...one that starts with a line feed (0Ah) is no PCX: the plain message, nothing in the panel");
 
     t_reset();
     t_gfx_reset();
@@ -481,7 +545,8 @@ void test_pictures(void)
     bmp_small_bits();
     bmp_true_colour();
     bmp_rle8();
-    quick();
+    work();
+    nearest_everywhere();
     bmp_core();
     bmp_refused();
     bmp_lies();

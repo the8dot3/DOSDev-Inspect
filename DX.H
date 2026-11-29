@@ -28,6 +28,7 @@ int  dx_failed(void);                  /* 1 if a read failed since the file was 
 long dx_read(long off, unsigned char *out, long n);
 #ifdef DX_TEST
 void dx_pretend(long size);            /* tests: no file, but dx_size() is size and every byte -1 */
+long dx_calls(void);                   /* tests: calls of dx_byte and dx_read, ever */
 #endif
 long dx_reads(void);                   /* how many times a piece was read, ever: for the tests */
 

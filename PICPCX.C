@@ -62,7 +62,7 @@ int dx_pcx_info(DX_PicInfo *p)
         return -1;
     }
     need = (p->w * p->bits + 7) / 8;   /* bytes a plane's row must have */
-    if (dx_u16(66) < need)
+    if ((long)dx_u16(66) < need)
         return refuse(p, "The PCX's bytes a line are fewer than its width needs.", "bytes a line too few");
     p->cube = p->bits == 8 && p->planes == 3;
     p->pal = -1;
@@ -120,6 +120,32 @@ static int next(Runs *r)
 
 /* The colours: 256 from the end, 16 from the header, black and white for
  * 2, greys when the palette is missing, or DX's cube for 24 bits. */
+/* 1 if the n bytes are all 0. */
+static int all_zero(const unsigned char *b, int n)
+{
+    int i;
+    for (i = 0; i < n; i++)
+        if (b[i])
+            return 0;
+    return 1;
+}
+
+/* The EGA's 16 colours, which a 16-colour PCX of version 3 means when
+ * its header's palette is empty: 0 or 170 for dark colours (0 to 7), 85
+ * or 255 for bright ones (8 to 15), and brown (6) with less green. Bit
+ * 0 of the number is blue, bit 1 green, bit 2 red, bit 3 bright. */
+static void ega(unsigned char pal[768])
+{
+    int i;
+    for (i = 0; i < 16; i++) {
+        int lo = i & 8 ? 85 : 0, hi = i & 8 ? 255 : 170;
+        pal[3 * i] = (unsigned char)(i & 4 ? hi : lo);
+        pal[3 * i + 1] = (unsigned char)(i & 2 ? hi : lo);
+        pal[3 * i + 2] = (unsigned char)(i & 1 ? hi : lo);
+    }
+    pal[3 * 6 + 1] = 85;               /* brown, not dark yellow */
+}
+
 static void palette(const DX_PicInfo *p, unsigned char pal[768])
 {
     int i;
@@ -138,6 +164,8 @@ static void palette(const DX_PicInfo *p, unsigned char pal[768])
     }
     for (i = 0; i < 3 * p->pal_n; i++)
         pal[i] = (unsigned char)(dx_byte(p->pal + i) < 0 ? 0 : dx_byte(p->pal + i));
+    if (p->pal_n == 16 && all_zero(pal, 48))
+        ega(pal);
 }
 
 /* Pixel x of a row whose planes are in buf (each bpl bytes). */
@@ -147,7 +175,7 @@ static int pixel(const DX_PicInfo *p, const unsigned char *buf, long bpl, long x
     if (p->bits == 8 && p->planes == 1)
         return buf[x];
     if (p->bits == 8)                  /* 3 planes: red, green, blue */
-        return dx_pic_quick(buf[x], buf[bpl + x], buf[2 * bpl + x]);
+        return dx_pic_near(buf[x], buf[bpl + x], buf[2 * bpl + x]);
     if (p->bits == 4)
         return x % 2 ? buf[x / 2] & 15 : buf[x / 2] >> 4;
     for (k = 0; k < p->planes; k++)    /* 1 bit in each plane: plane k gives bit k */

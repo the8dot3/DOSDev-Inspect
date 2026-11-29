@@ -49,7 +49,22 @@ int  dx_pic_decode(const DX_PicInfo *p, unsigned char *pix, unsigned char pal[76
  * colours (0 to 215) and 40 greys (216 to 255). */
 void dx_pic_cube(unsigned char pal[768]);
 int  dx_pic_nearest(int r, int g, int b);   /* the colour of the cube nearest r, g, b */
-int  dx_pic_quick(int r, int g, int b);     /* the same, from a table (5 bits of each) */
+/* The same, quickly, for the loops that make every pixel of a picture:
+ * two tables of 256 (PICTURE.C) in place of divisions, and no call, as
+ * "static inline" lets the compiler put the body where it is used. A
+ * test checks it gives dx_pic_nearest's colour for every colour. */
+extern const unsigned char dx_pic_step[256], dx_pic_grey[256];
+static inline int dx_pic_near(int r, int g, int b)
+{
+    int hi = r > g ? r : g, lo = r < g ? r : g;
+    if (b > hi)
+        hi = b;
+    if (b < lo)
+        lo = b;
+    if (hi - lo < 24)
+        return dx_pic_grey[(r + g + b) / 3];
+    return dx_pic_step[r] * 36 + dx_pic_step[g] * 6 + dx_pic_step[b];
+}
 /* The colour of pal nearest black: the picture's background. */
 int  dx_pic_dark(const unsigned char pal[768]);
 void dx_pic_blank(const DX_PicInfo *p, unsigned char *pix, const unsigned char pal[768]);
@@ -73,13 +88,15 @@ typedef struct {
 } DX_View;
 /* The smallest of n modes (smallest first) that holds a w x h picture,
  * or else the last, with the whole-number step down (*scale) that makes
- * it fit. Returns the mode's place in modes. */
+ * it fit. Returns the mode's place in modes, or -1 if there is none, or
+ * the last has no size. */
 int  dx_pic_choose(const DX_Mode *modes, int n, long w, long h, int *scale);
 /* The screen's pixels (fw x fh) from the view: nearest pixel, the
  * picture in the middle when it is smaller than the screen, bg around. */
 void dx_pic_frame(const DX_View *v, const unsigned char *pix, int bg, unsigned char *frame);
-/* A key in the picture: the arrows, PgUp, PgDn, Home move; + and -
- * zoom in and out. Returns 0 for Esc, Enter or Ctrl+C (the end), else 1. */
+/* A key in the picture: the arrows, PgUp, PgDn, Home, End move; + (or
+ * =) and - zoom in and out. Returns 0 for Esc, Enter or Ctrl+C (the
+ * end), 1 if the view changed (draw it again), 2 if it did not. */
 int  dx_pic_key(DX_View *v, int k);
 /* View > Picture (F9): shows the open file's picture, and comes back. */
 void dx_picture(void);

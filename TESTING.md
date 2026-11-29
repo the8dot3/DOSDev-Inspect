@@ -138,7 +138,8 @@ save them; DOSDev's graphics projects may have some.
     shows "F9 Show".
 30. Press **F9**.
     The screen goes to a graphics mode, and shows the picture, in the
-    middle if it is smaller than the screen, on black. Check the colours.
+    middle if it is smaller than the screen, on its darkest colour (black
+    for most pictures). Check the colours.
 31. Press **Esc**.
     DX's text screen comes back as it was: the panel, the colours, the
     mouse pointer.
@@ -151,7 +152,8 @@ save them; DOSDev's graphics projects may have some.
     size, moving. **-** goes back. **Esc**.
 34. Make a cut-short picture: at the DOS prompt, copy the first part of
     a BMP, for example in DE, or ask for one. Open it, press **F9**.
-    The part that is there shows; the rest is black.
+    The part that is there shows; the rest is the picture's darkest
+    colour.
 35. Open a text file, and press **F9**.
     A message says DX shows BMP and PCX pictures. Open a GIF if you have
     one: About the file says GIF pictures are not shown in DX 0.2.

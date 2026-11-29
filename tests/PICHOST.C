@@ -29,11 +29,12 @@ int dx_gfx_modes(DX_Mode *out, int max)
 
 int dx_gfx_enter(const DX_Mode *m, const unsigned char pal[768])
 {
+    tk_screen_give();                  /* as PICDOS.C: given first, then the mode tried */
     if (t_gfx_fail) {
         t_gfx_fail = 0;
+        tk_screen_take();              /* ...and taken back when it fails */
         return -1;
     }
-    tk_screen_give();
     t_gfx_enters++;
     t_gfx_mode = *m;
     memcpy(t_gfx_pal, pal, 768);

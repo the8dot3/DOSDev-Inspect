@@ -80,6 +80,17 @@ void dx_close(void)
     failed = 0;
 }
 
+/* The tests count the calls of dx_byte and dx_read, so a change that
+ * makes a picture cost a call a byte again shows. In DX itself the
+ * count is nothing at all: count_call is empty. */
+#ifdef DX_TEST
+static long calls;
+static void count_call(void) { calls++; }
+long dx_calls(void) { return calls; }
+#else
+static void count_call(void) { }
+#endif
+
 #ifdef DX_TEST
 /* For the tests only (tests/run.sh defines DX_TEST): a file of any size,
  * even LONG_MAX, without one on the disk. Every byte is -1, as if it
@@ -111,14 +122,12 @@ static void read_piece(long start)
         buf_len = (long)fread(buf, 1, DX_BUF, file);
 }
 
-/* The byte at off: from the piece in memory, or from the piece that
- * holds it, read now. Never from outside the file: off is checked
- * against the size first, and against what the read really gave. */
 /* dx_byte loads the piece that holds each byte; memcpy then copies as
  * much of that piece as is wanted at once, instead of a call a byte. */
 long dx_read(long off, unsigned char *out, long n)
 {
     long done = 0;
+    count_call();
     while (done < n && dx_byte(off + done) >= 0) {
         long at = off + done - buf_start, chunk = buf_len - at;
         if (chunk > n - done)
@@ -129,8 +138,12 @@ long dx_read(long off, unsigned char *out, long n)
     return done;
 }
 
+/* The byte at off: from the piece in memory, or from the piece that
+ * holds it, read now. Never from outside the file: off is checked
+ * against the size first, and against what the read really gave. */
 int dx_byte(long off)
 {
+    count_call();
     if (!file || off < 0 || off >= size)
         return -1;
     if (buf_start < 0 || off < buf_start || off - buf_start >= DX_BUF)

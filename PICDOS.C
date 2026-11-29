@@ -54,13 +54,23 @@ static int bios(int ax, int bx, int cx, unsigned char *answer, int size)
 static int word(const unsigned char *p) { return p[0] | p[1] << 8; }
 
 /* A VESA mode DX can draw in: there, a graphics mode, 8 bits a pixel,
- * packed (one byte a pixel), and a window at A000h that can be written. */
+ * packed (one byte a pixel), and a window at A000h that can be written.
+ * In the BIOS's answer: 0 the attributes, 2 window A's, 4 the window's
+ * step and 6 its size (in KB), 8 its segment, 16 the bytes a row, 18
+ * and 20 the width and height, 25 the bits a pixel, 27 the memory's
+ * kind. */
 static int vesa_ok(int mode, DX_Mode *out)
 {
     unsigned char m[256];
     if (bios(0x4F01, 0, mode, m, sizeof m) != 0x004F)
         return 0;
     if ((word(m) & 0x11) != 0x11 || m[25] != 8 || m[27] != 4 || (m[2] & 5) != 5 || word(m + 8) != 0xA000)
+        return 0;
+    /* What DX's drawing needs, as the BIOS says it: a window of at most
+     * 64 KB, moved in steps no larger than it, and a size. A card that
+     * says otherwise gets mode 13h. */
+    if (word(m + 4) < 1 || word(m + 4) > word(m + 6) || word(m + 6) > 64 || word(m + 18) < 1 || word(m + 20) < 1
+        || word(m + 16) < word(m + 18))
         return 0;
     out->mode = mode;
     out->w = word(m + 18);

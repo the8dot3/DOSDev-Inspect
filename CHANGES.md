@@ -21,6 +21,13 @@
   TK's colours for marking data; TK draws the mouse pointer in every
   size.
 - `dx_read`: many bytes at once through FILE.C's one piece.
+- After review: F9 on a 640 x 480 24-bit picture takes half the work
+  (rows read in the file's order, each piece once; a pointer loop; the
+  nearest colour from two small exact tables, inline). 32-bit BMPs with
+  the usual bit fields are shown. A text that starts with an empty line
+  is no PCX. A 16-colour PCX without colours in its header gets the
+  EGA's. A picture is drawn again only when the view changes. Header
+  sizes, VESA answers and mode sizes that make no sense are refused.
 
 
 ## 0.1

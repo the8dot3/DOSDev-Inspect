@@ -14,15 +14,18 @@
  * colour, alone, so smooth shading shows bands. */
 #include <string.h>
 #include "DX.H"
-#include "FORMAT.H"                    /* dx_is */
+#include "FORMAT.H"                    /* dx_is, and the kinds' match functions */
 #include "PICTURE.H"
 
+/* The kind is the one FORMAT.C's table finds, through the same match
+ * functions: a file that only starts with 0Ah (a text that starts with an
+ * empty line) is no PCX. */
 int dx_pic_info(DX_PicInfo *p)
 {
     memset(p, 0, sizeof *p);
-    if (dx_is(0, "BM"))
+    if (dx_fmt_bmp.match())
         return dx_bmp_info(p);
-    if (dx_byte(0) == 0x0A)
+    if (dx_fmt_pcx.match())
         return dx_pcx_info(p);
     strcpy(p->why, dx_is(0, "GIF8") ? "GIF pictures are not shown in DX 0.2."
                                     : "DX shows BMP and PCX pictures, and this is neither.");
@@ -73,23 +76,47 @@ int dx_pic_nearest(int r, int g, int b)
     return (r + 25) / 51 * 36 + (g + 25) / 51 * 6 + (b + 25) / 51;
 }
 
-/* dx_pic_nearest for a 24-bit pixel, through a table: each of red,
- * green and blue cut to 5 bits (32 steps), so 32 x 32 x 32 = 32768
- * colours, each worked out once, the first time. A picture of a million
- * pixels then costs a million look-ups, not a million searches: on a
- * slow PC that is seconds saved. */
-int dx_pic_quick(int r, int g, int b)
-{
-    static unsigned char table[32768];
-    static int made;
-    if (!made) {
-        int i;
-        for (i = 0; i < 32768; i++)    /* i is 5 bits of red, of green, of blue: rrrrrgggggbbbbb */
-            table[i] = (unsigned char)dx_pic_nearest((i >> 10) * 255 / 31, (i >> 5 & 31) * 255 / 31, (i & 31) * 255 / 31);
-        made = 1;
-    }
-    return table[(r >> 3) << 10 | (g >> 3) << 5 | b >> 3];
-}
+/* The step of the cube nearest each value, 0 to 255: (v + 25) / 51,
+ * worked out once, when DX was written, so a pixel needs no division. */
+const unsigned char dx_pic_step[256] = {
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   2,   2,   2,
+      2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,
+      2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,
+      2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,
+      3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,
+      3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,
+      3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,   3,
+      3,   3,   3,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,
+      4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,
+      4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,   4,
+      4,   4,   4,   4,   4,   4,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,
+      5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5,   5
+};
+
+/* The grey nearest each value: 216 + (v x 39 + 127) / 255, for v the
+ * mean of red, green and blue. */
+const unsigned char dx_pic_grey[256] = {
+    216, 216, 216, 216, 217, 217, 217, 217, 217, 217, 218, 218, 218, 218, 218, 218,
+    218, 219, 219, 219, 219, 219, 219, 220, 220, 220, 220, 220, 220, 220, 221, 221,
+    221, 221, 221, 221, 222, 222, 222, 222, 222, 222, 222, 223, 223, 223, 223, 223,
+    223, 223, 224, 224, 224, 224, 224, 224, 225, 225, 225, 225, 225, 225, 225, 226,
+    226, 226, 226, 226, 226, 227, 227, 227, 227, 227, 227, 227, 228, 228, 228, 228,
+    228, 228, 229, 229, 229, 229, 229, 229, 229, 230, 230, 230, 230, 230, 230, 231,
+    231, 231, 231, 231, 231, 231, 232, 232, 232, 232, 232, 232, 233, 233, 233, 233,
+    233, 233, 233, 234, 234, 234, 234, 234, 234, 235, 235, 235, 235, 235, 235, 235,
+    236, 236, 236, 236, 236, 236, 236, 237, 237, 237, 237, 237, 237, 238, 238, 238,
+    238, 238, 238, 238, 239, 239, 239, 239, 239, 239, 240, 240, 240, 240, 240, 240,
+    240, 241, 241, 241, 241, 241, 241, 242, 242, 242, 242, 242, 242, 242, 243, 243,
+    243, 243, 243, 243, 244, 244, 244, 244, 244, 244, 244, 245, 245, 245, 245, 245,
+    245, 246, 246, 246, 246, 246, 246, 246, 247, 247, 247, 247, 247, 247, 248, 248,
+    248, 248, 248, 248, 248, 249, 249, 249, 249, 249, 249, 249, 250, 250, 250, 250,
+    250, 250, 251, 251, 251, 251, 251, 251, 251, 252, 252, 252, 252, 252, 252, 253,
+    253, 253, 253, 253, 253, 253, 254, 254, 254, 254, 254, 254, 255, 255, 255, 255
+};
 
 /* The darkest colour: the smallest red + green + blue. */
 int dx_pic_dark(const unsigned char pal[768])

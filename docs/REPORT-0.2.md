@@ -146,3 +146,34 @@ slower still. A real PC needs timing.
 
 Every push in this job went through, to
 `claude/charming-turing-ul7ctz`.
+
+## Review and fixes
+
+No Critical findings; the reviewer's 800,000 fuzz cases were clean and
+the decoders matched ImageMagick. Each finding was checked with the
+reviewer's harnesses first (all reproduced), then fixed test first.
+
+| Finding | Fixed by |
+| --- | --- |
+| 1. Any file starting with 0Ah taken for a PCX | `dx_pic_info` uses the same match functions as FORMAT.C. Test: a text starting with an empty line gives the plain "neither" message, nothing in the panel; seen in DOSBox-X |
+| 2. F9 slow (21.6M instructions, 640 x 480 24-bit) | A pointer loop over each row read from the file (`true_colour`, no call or bit-depth test a pixel), memcpy a row in `dx_pic_frame` at scale 1. Reviewer's perf.c under callgrind: **21,641,545 -> 10,627,888 instructions** (2.04x). A test counts the reads and calls of dx_byte and dx_read for a picture |
+| 3. The 32K table | Gone: `dx_pic_near` (inline, PICTURE.H) uses two exact tables of 256 written into PICTURE.C, no build. A test compares it with `dx_pic_nearest` for all 16,777,216 colours |
+| 4. Rows reread | Stored rows read in file order: **676 -> 226 reads**; counted in a test |
+| 5. Header size added unchecked | Sizes over 124 refused first |
+| 6. VESA answers trusted | A mode is used only with 0 < step <= window <= 64 KB, a width, a height and bytes a row of at least the width; else 13h. `dx_pic_choose` returns -1 for no mode or one of no size (tested), and F9 says so |
+| 7. The host's failure path | `PICHOST.C` gives, fails, takes, as PICDOS.C does; a test checks TK's screen is not left given |
+| 8. Redraw after every key | `dx_pic_key` answers 0 (stop), 1 (changed), 2 (unchanged); drawn only on 1 (tested: Right at the edge and x draw nothing) |
+| 9. 32-bit bit fields | Shown with masks 00FF0000, 0000FF00, 000000FF (what ImageMagick writes: a 124-byte header, compression 3); other masks keep the message. 16-bit: not, as no 16-bit BMP is shown yet |
+| 10. Small things | FILE.C's comments in order; TESTING.md says "the darkest colour" (black for 24 and 32 bits: colour 0 of the fixed palette is black, tested); EGA colours for a 16-colour PCX with none in its header; RLE8 with a negative height refused with a message; the signed/unsigned compare in PICPCX.C |
+
+Seen in DOSBox-X (default cycles) after the fixes: F9 on the 640 x 480
+24-bit BMP shows it about 6 seconds after F9 (16 to 30 before); a text
+starting with an empty line gives the plain message (screenshots in the
+scratchpad, `dx02/fix/`).
+
+Noted, not changed: for 1-bit PCX files, DX takes a set bit as colour 1
+of the header (white in ImageMagick's files); ImageMagick reads its own
+1-bit PCX files the other way round. DX follows the header.
+
+Tests now: 426 host checks, 272 file checks (with `TK=`), 93 package
+checks.

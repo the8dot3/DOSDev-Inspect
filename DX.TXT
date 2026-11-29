@@ -202,12 +202,15 @@ it.
 
 What DX shows:
 
-  BMP   1, 4 and 8 bits a pixel, with their palette; 24 and 32 bits;
-        RLE8 compression; rows stored bottom-up or top-down; the old
-        OS/2 header. Not: 16 bits, RLE4, other compression.
+  BMP   1, 4 and 8 bits a pixel, with their palette; 24 and 32 bits
+        (and 32 bits with "bit fields" of the usual red, green and blue
+        masks); RLE8 compression (bottom-up, as RLE8 is); rows stored
+        bottom-up or top-down; the old OS/2 header. Not: 16 bits, RLE4,
+        other compression.
   PCX   8 bits a pixel with the palette at the end (or greys, if it has
         none); 24 bits in 3 planes; 16 colours in 4 planes of 1 bit, or
-        in 4 bits; 2 colours. Not: 2 bits a pixel (CGA), others.
+        in 4 bits (the EGA's colours if the header has none); 2
+        colours. Not: 2 bits a pixel (CGA), others.
   GIF   not in 0.2.
 
 A screen of 256 colours can't show every colour of a picture of 24 or
@@ -220,7 +223,8 @@ all (2048 x 2048, for one). It reads the whole picture into memory
 first, one byte a pixel; a box says "Reading the picture." meanwhile. A
 picture too large, or of a kind not shown, gives a message that says
 why, and the screen does not change. A picture cut short shows what
-there is; the rest is the background.
+there is; the rest is the background: the picture's darkest colour,
+black for pictures of 24 and 32 bits.
 
 About the file
 --------------

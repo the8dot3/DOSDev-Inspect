@@ -20,6 +20,8 @@ int dx_pic_choose(const DX_Mode *modes, int n, long w, long h, int *scale)
 {
     int i;
     long s = 1;
+    if (n < 1 || modes[n - 1].w < 1 || modes[n - 1].h < 1)
+        return -1;                     /* nothing to fit it in: the loop below would never end */
     for (i = 0; i < n; i++)
         if (w <= modes[i].w && h <= modes[i].h) {
             *scale = 1;
@@ -55,6 +57,12 @@ void dx_pic_frame(const DX_View *v, const unsigned char *pix, int bg, unsigned c
         if (fy < my || py >= v->h)
             continue;
         row = pix + py * v->w;
+        if (v->scale == 1) {           /* a pixel each: the row's part, copied whole */
+            long n = v->w - px < v->fw - mx ? v->w - px : v->fw - mx;
+            if (n > 0)
+                memcpy(out + mx, row + px, (size_t)n);
+            continue;
+        }
         for (fx = (int)mx; fx < v->fw && px < v->w; fx++, px += v->scale)
             out[fx] = row[px];
     }
@@ -91,6 +99,7 @@ static void zoom(DX_View *v, int scale)
 int dx_pic_key(DX_View *v, int k)
 {
     long sx = (long)v->fw * v->scale, sy = (long)v->fh * v->scale;   /* a screen, in the picture's pixels */
+    DX_View was = *v;                  /* to tell whether anything changed */
     switch (k) {
     case TK_ESC: case TK_ENTER: case TK_CTRL | 'C': return 0;
     case TK_LEFT: v->ox -= sx / 8; break;
@@ -105,7 +114,7 @@ int dx_pic_key(DX_View *v, int k)
     case '-': zoom(v, v->scale + 1); break;
     }
     clamp(v);
-    return 1;
+    return v->ox != was.ox || v->oy != was.oy || v->scale != was.scale ? 1 : 2;
 }
 
 /* What can go wrong before the screen changes: said in a message, and
@@ -135,7 +144,7 @@ void dx_picture(void)
     DX_Mode modes[4];
     DX_View v;
     unsigned char pal[768], *pix = NULL, *frame = NULL;
-    int n, m, bg;
+    int n, m, bg, k = 1;
     if (!dx_is_open() || dx_pic_info(&pi) != 0) {
         cannot(dx_is_open() ? pi.why : "No file is open.");
         return;
@@ -147,6 +156,10 @@ void dx_picture(void)
     }
     memset(&v, 0, sizeof v);
     m = dx_pic_choose(modes, n, pi.w, pi.h, &v.scale);
+    if (m < 0) {
+        cannot("This display has no 256-colour mode DX knows.");
+        return;
+    }
     reading();
     pix = malloc((size_t)(pi.w * pi.h));
     frame = malloc((size_t)modes[m].w * modes[m].h);
@@ -161,10 +174,13 @@ void dx_picture(void)
         v.fh = modes[m].h;
         v.fit = v.scale;
         bg = dx_pic_dark(pal);
-        do {
-            dx_pic_frame(&v, pix, bg, frame);
-            dx_gfx_show(frame);
-        } while (dx_pic_key(&v, tk_key()));
+        do {                           /* drawn first, then again only when the view changes */
+            if (k == 1) {
+                dx_pic_frame(&v, pix, bg, frame);
+                dx_gfx_show(frame);
+            }
+            k = dx_pic_key(&v, tk_key());
+        } while (k != 0);
         dx_gfx_leave();
     }
     free(pix);
