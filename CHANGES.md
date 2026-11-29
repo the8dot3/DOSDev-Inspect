@@ -1,5 +1,18 @@
 # What changed in DX
 
+## 0.2.1
+
+2026-11-29.
+
+- On TK 0.3 (abd22ad).
+- The screen size at the start: DX's own (in DX.CFG), if the screen can
+  show it; else DOSDev's default (DOSDEV_SCREEN); else DOS's own. View >
+  Screen size's first entry, DOSDev's setting, forgets DX's own size.
+- `DX /CHECK FILE` writes "DX 0.2.1 ok" in FILE, for DOSDev's build.
+- A key typed during a long search that finds nothing no longer closes
+  the "not in the file" message before it is read.
+
+
 ## 0.2
 
 2026-11-29.

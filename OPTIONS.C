@@ -1,6 +1,10 @@
 /* DX - options in a file: DX.CFG, beside DX.EXE.
  *
  * DX keeps one option: the screen size chosen with View > Screen size.
+ * At the start, the size is chosen as every DOSDev program chooses it:
+ * DX's own saved size, if the screen can show it; else DOSDev's default
+ * (the DOS variable DOSDEV_SCREEN, which TK reads: tk_size_default);
+ * else the size DOS had.
  * It is a settings file in the .ini form TK reads and writes (TKINI.C):
  *
  *   [screen]
@@ -37,22 +41,26 @@ void dx_options_load(const char *argv0)
     const char *v;
     int cols, rows;
     find_cfg(argv0 ? argv0 : "");
+    int own = 0;
     if (tk_ini_load(&ini, cfg) == 0) {
         v = tk_ini_get(&ini, "screen", "size");
         /* sscanf reads two numbers with an x between; it returns how many
          * it read, so 2 means the line was right. */
-        if (v && sscanf(v, "%dx%d", &cols, &rows) == 2 && (cols != tk_cols || rows != tk_rows))
-            tk_set_size(cols, rows);   /* a size the screen can't show is not set */
+        own = v && sscanf(v, "%dx%d", &cols, &rows) == 2;
     }
     tk_ini_free(&ini);
+    /* tk_set_size answers 0 when the screen is that size now. */
+    if ((!own || tk_set_size(cols, rows) != 0) && tk_size_default(&cols, &rows) == 0)
+        tk_set_size(cols, rows);
 }
 
-void dx_options_save(void)
+void dx_options_save(int forget)
 {
     TK_Ini ini = { 0 };
-    char v[32];
+    char v[32] = "";                   /* forget: "size =" with nothing, which is no size */
     tk_ini_load(&ini, cfg);            /* none yet is no error: it starts empty */
-    snprintf(v, sizeof v, "%dx%d", tk_cols, tk_rows);
+    if (!forget)
+        snprintf(v, sizeof v, "%dx%d", tk_cols, tk_rows);
     tk_ini_set(&ini, "screen", "size", v);
     tk_ini_save(&ini, cfg);            /* best effort: see the top of the file */
     tk_ini_free(&ini);

@@ -870,12 +870,25 @@ still be there the next time DX starts.
 Reading the size back is `sscanf`, `scanf` on a text:
 
 ```c
-        if (v && sscanf(v, "%dx%d", &cols, &rows) == 2 && (cols != tk_cols || rows != tk_rows))
+        own = v && sscanf(v, "%dx%d", &cols, &rows) == 2;
 ```
 
 `%d` reads a number, the `x` must be there, and `sscanf` answers how
 many numbers it read: 2 means the line was right. `&cols` is where
 `cols` is, so `sscanf` can put the number there.
+
+**Which size.** Every DOSDev program chooses its size the same way:
+its own saved size, if the screen can show it; else DOSDev's default,
+which DOSDev puts in the DOS variable `DOSDEV_SCREEN` and TK reads with
+`tk_size_default`; else DOS's own:
+
+```c
+    if ((!own || tk_set_size(cols, rows) != 0) && tk_size_default(&cols, &rows) == 0)
+```
+
+`||` stops at the first part that is true: with no size of its own, DX
+does not try to set one. View > Screen size's first entry, DOSDev's
+setting, writes an empty `size =` line, which is no size.
 
 **Best effort.** Saving can fail: DX may run from a CD, or a folder it
 may not write to. Then the size is not kept, and DX says nothing: the

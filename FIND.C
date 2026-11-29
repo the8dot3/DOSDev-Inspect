@@ -205,9 +205,10 @@ long dx_find_ask(int again, long cursor)
     at = dx_find(&pattern, again ? cursor + 1 : cursor, esc_pressed);
     if (at >= 0)
         return at;
-    if (at == -1)
+    if (at == -1) {
+        tk_keys_drop();                /* a key typed during the search must not close the message unread */
         snprintf(msg, sizeof msg, "\"%s\" is not in the file.", looked_for);
-    else
+    } else                             /* stopped with Esc: the keys after it were typed on purpose */
         snprintf(msg, sizeof msg, "The search was stopped. The cursor is where it was.");
     tk_message("Find", msg);
     return -1;

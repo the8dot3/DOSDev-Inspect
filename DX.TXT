@@ -1,7 +1,7 @@
 DX, the DOSDev file inspector
 =============================
 
-Version 0.2. DX shows the bytes of a file: in hex beside their
+Version 0.2.1. DX shows the bytes of a file: in hex beside their
 characters, or as lines of text. For the kinds of file it knows, it
 lists the fields of the file's header, colours them in the bytes, and
 names the field the cursor is on. It shows BMP and PCX pictures. DX
@@ -28,6 +28,9 @@ rows, and a DPMI server, CWSDPMI. A mouse is not needed.
 
 To leave DX, choose File > Exit, or press Alt+X.
 
+DX /CHECK FILE starts DX, stops it at once, and writes "DX 0.2.1 ok" in
+FILE. DOSDev's build uses it to check that DX.EXE runs.
+
 The screen
 ----------
 
@@ -46,6 +49,12 @@ and 50 on a VGA, and the VESA text modes the card has, up to 132 x 60.
 Enter changes to the one lit. DX keeps the size chosen in DX.CFG, in the
 folder DX.EXE is in, and starts at that size the next time. If DX can't
 write there, the size is not kept, and DX says nothing.
+
+The list's first entry is DOSDev's setting. Choosing it makes DX forget
+its own size. When DX starts, it takes its own size if it has one and
+the screen can show it; else DOSDev's default (the DOS variable
+DOSDEV_SCREEN, such as 132x43, which DOSDev sets when you choose a
+default size); else the size DOS has.
 
 The bytes view
 --------------

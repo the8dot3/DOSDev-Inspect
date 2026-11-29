@@ -1,4 +1,4 @@
-/* TK - the DOSDev Toolkit 0.2: a small library for text-mode DOS programs
+/* TK - the DOSDev Toolkit 0.3: a small library for text-mode DOS programs
  * with a menu bar, windows, dialogs, a status row, a key row and a mouse,
  * in the style of DE (the editor) and DS (the file navigator).
  *
@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <stddef.h>
 
-#define TK_VERSION "0.2"
+#define TK_VERSION "0.3"
 #define TK_PATH    260                 /* the longest path, with its 0, TK keeps */
 
 /* ==== keys ===================================================================== */
@@ -199,7 +199,21 @@ typedef struct {
 } TK_Item;
 #define TK_MENU_LINE { NULL, NULL, 0, 0, NULL, NULL }
 #define TK_MENU_END  { NULL, NULL, 0, -1, NULL, NULL }
-typedef struct { const char *title; const TK_Item *items; } TK_Menu;   /* a list ends with { NULL, NULL } */
+/* A menu: its title, and its items. Or, with build, items made each time
+ * the menu opens (a list of drives, "On" or "Off" at an item's right):
+ * build fills out with at most max items and returns how many. Labels and
+ * key texts it gives must stay valid until it is called again: keep them
+ * in static buffers. An item's key (F8, Ctrl+R) is looked up only in the
+ * menus' items tables, never by calling build, so a key costs no menu
+ * made: a built menu whose items have keys gives those items in items
+ * too, which is then used for the keys only (items may be NULL when none
+ * has a key). A list of menus ends with { NULL }. */
+typedef struct {
+    const char *title;
+    const TK_Item *items;
+    int (*build)(TK_Item *out, int max);
+} TK_Menu;
+#define TK_MENU_MAX 40                 /* the most items a menu shows */
 
 /* The key row is a table too: each item's text ("F1 Help": the key, a
  * space, what it does), its key, and an optional hook, shown (0 leaves it
@@ -217,6 +231,7 @@ typedef struct {
     void (*draw)(void);
     void (*command)(int cmd);
     int  (*key)(int k);
+    int first_menu;                    /* the menu F10 lights first: 0, or 1 past a system menu */
 } TK_App;
 extern const TK_App *tk_app;           /* the one tk_init was given */
 
@@ -233,6 +248,17 @@ extern const TK_App *tk_app;           /* the one tk_init was given */
  * smaller than 80 x 25 (nothing has changed then: the program should say
  * so and end). */
 int  tk_init(const TK_App *app);
+/* PROGRAM /CHECK FILE: a build's check that the program it made starts.
+ * When argv[1] is /CHECK (or -check, in any capitals), TK takes the
+ * screen and gives it back (tk_init, tk_done) without waiting for a key,
+ * writes "NAME ok" and a line end into FILE, and returns the exit status:
+ * 0, or 1 (a small screen, no FILE, a FILE that can't be written; it
+ * says why on stderr). Otherwise it returns -1 and does nothing. First
+ * thing in main:
+ *     int st = tk_check(argc, argv, "HELLO 0.3");
+ *     if (st >= 0)
+ *         return st;                                                      */
+int  tk_check(int argc, char **argv, const char *name_and_version);
 /* Give the screen back: the character shapes, the colours, the lines,
  * the mouse and the cursor as TK found them; on the screen, what DOS
  * showed when tk_init took it, or, after tk_exec, what the last program
@@ -297,7 +323,8 @@ typedef struct { int rows, cols; char how[40]; } TK_Size;
  * text modes 108h to 10Ch it lists and can show (80 x 60, 132 x 25, 43,
  * 50, 60); DOS's own size is always among them. */
 int  tk_sizes(TK_Size *out, int max);
-/* Change the screen to cols x rows, one of tk_sizes. Returns 0 if the
+/* Change the screen to cols x rows, one of tk_sizes (0 x 0: DOS's own
+ * size, whatever it is). Returns 0 if the
  * screen is that size now, or -1: not one of tk_sizes, or the display
  * would not (then it is DOS's own size again). Either way the cells are
  * made again at the size the screen has, the shapes given again, and
@@ -306,10 +333,27 @@ int  tk_sizes(TK_Size *out, int max);
  * back after) and on every way out. */
 int  tk_set_size(int cols, int rows);
 /* A ready-made dialog: the sizes in a list, the one now marked; Enter
- * changes to the one lit. Returns 0 if the screen is the size chosen, -1
- * for Esc, or if the change failed (a message then says so). In a menu:
+ * changes to the one lit. Its first entry is the program's default size,
+ * by the rule below: "DOSDev's setting (132 x 50)", "DOSDev's setting
+ * (DOS's own size)", or, outside DOSDev, "No size of its own (DOS's)".
+ * Returns 0 if the screen is the size chosen (the program saves it as
+ * its own), TK_SIZE_DEFAULT if the first entry was chosen (the screen is
+ * then the default size, and the program forgets its own), or -1 for
+ * Esc, or if the change failed, the first entry's too (a message then
+ * says so, and the screen keeps the size it has). In a menu:
  *     { "Screen ~s~ize...", "", 0, CMD_SIZE }   and   tk_pick_size();   */
+#define TK_SIZE_DEFAULT 1
 int  tk_pick_size(void);
+/* DOSDev's default size: DOSDev sets DOSDEV_SCREEN=COLSxROWS (such as
+ * 132x50; x or X) in its DOS sessions when the user chose one. Returns 0 and the
+ * size if it is there, written so, and one of tk_sizes; else -1, and
+ * *cols and *rows as they were. The rule every program follows at its
+ * start: its own saved size wins; else DOSDev's; else DOS's own:
+ *     if (saved_cols)
+ *         tk_set_size(saved_cols, saved_rows);
+ *     else if (!tk_size_default(&cols, &rows))
+ *         tk_set_size(cols, rows);                                        */
+int  tk_size_default(int *cols, int *rows);
 /* 25 or 50 lines (or 43, 60), keeping the columns: tk_set_size(tk_cols,
  * lines). At 80 columns it is 0.1's tk_lines; at 132 it gives 132 x 50.
  * Returns how many lines the screen has now. */
@@ -355,6 +399,14 @@ void tk_menu_bar(void);                /* draws row 0: the titles of tk_app's me
 int  tk_menu_key(int k);
 
 /* ==== running another program (TKMAIN.C) ======================================== */
+/* The status row as text (such as "Copying D:\SRC\MAIN.C"), shown at
+ * once, with "Esc stops" at its right, while a long job goes on. Keys
+ * typed meanwhile are let go, but for Esc: then ask (a question, with
+ * "~S~top" lit and "~G~o on"; NULL: no question). Returns 1 to stop, 0 to
+ * go on. Call it between steps of the job: nothing is drawn but the
+ * status row (and the program, after a question). */
+int  tk_progress(const char *text, const char *ask);
+
 /* Run a DOS command, giving it the screen as DOS had it (DOS's colours,
  * shapes, lines, cursor and critical-error handler), then take the screen
  * back. With TK_EXEC_PAUSE, the program's output stays, under "Press a
@@ -377,8 +429,11 @@ int  tk_exec(const char *cmd, int flags);
 
 /* A message in a box with an OK button. Returns 0 for Enter (or OK), -1
  * for Esc. The text is wrapped at spaces into lines of at most 52
- * characters ('\n' starts a line); at most 12 lines are shown, and if
- * there is more, the 12th ends with "...". The box is made wide enough
+ * characters on 80 columns, tk_cols - 28 on a wider screen, 70 at most
+ * ('\n' starts a line); at most tk_rows - 9 lines are shown (16 on 25
+ * rows, 51 on 60), and if there is more, the last ends with "...". So a
+ * program says the facts that matter first, and a long path once, last.
+ * The box is made wide enough
  * for the title, up to the screen's width less 4; a title longer than
  * that is cut, ending with "...". */
 int  tk_message(const char *title, const char *text);
@@ -387,6 +442,11 @@ int  tk_message(const char *title, const char *text);
  * Returns the number of the button chosen (0 the first), or -1 for Esc.
  * The text and the title have tk_message's limits. */
 int  tk_ask(const char *title, const char *text, const char *buttons, int def);
+/* Every key and mouse event waiting is let go. A program calls it just
+ * before a question that comes in the middle of a job (a file already
+ * there), so a key typed before the question was on the screen can't
+ * answer it. */
+void tk_keys_drop(void);
 /* A line to type, under a label. buf holds what is shown first (the first
  * character typed replaces all of it) and gets what was typed, at most
  * max - 1 characters. Returns 0 for Enter (or OK), -1 for Esc (buf then
@@ -465,6 +525,22 @@ const char *tk_base_name(const char *path);        /* the part after the last \,
 FILE *tk_fopen(const char *path, const char *mode);/* C's fopen, on a TK path: NULL if it fails */
 int  tk_remove(const char *path);                  /* a file: 0, or -1 */
 int  tk_rename(const char *from, const char *to);  /* 0, or -1 (also if to exists: nothing is replaced) */
+int  tk_mkdir(const char *path);                   /* a folder: 0, or -1 (also if it is there) */
+int  tk_rmdir(const char *path);                   /* an empty folder: 0, or -1 */
+int  tk_set_time(const char *path, long mtime);    /* a file's time (as TK_Entry's): 0, or -1 */
+/* A file's or folder's read-only, hidden and system bits (TK_FA_RDONLY,
+ * TK_FA_HIDDEN, TK_FA_SYSTEM; the others are kept as they are): 0, or -1. */
+int  tk_set_attr(const char *path, int attr);
+long long tk_free(const char *path);               /* bytes free on its drive, or -1 if that can't be known */
+int  tk_long_names(const char *path);              /* 1 if its drive takes long names, else 0 */
+/* The path as the drive itself names it, so two spellings of one folder
+ * ("D:\MYPROJ~1", "D:\My projects", one through SUBST) compare equal: 0,
+ * or -1 if it has none (out is then path as it is). out: TK_PATH bytes. */
+int  tk_true_name(const char *path, char *out);
+void tk_drive_dir(int letter, char *out);          /* that drive's current folder, "C:\DOS": TK_PATH bytes */
+/* A program on DOS's PATH: 1 and its path in out (TK_PATH bytes) for the
+ * first PROGRAM.COM, .EXE or .BAT found, else 0 and out empty. */
+int  tk_which(const char *program, char *out);
 /* The file picker: a box listing a folder (dir; NULL or empty: the
  * current one), its folders first, ".." to go up, and at a drive's root
  * ".." for the list of drives. Enter (or a double press) on a folder goes
@@ -512,6 +588,7 @@ void tk_ini_free(TK_Ini *ini);
 /* Memory that is always there: running out of it puts the screen back,
  * writes "Out of memory." and ends the program with exit status 3. */
 void *tk_alloc(void *p, size_t n);                 /* realloc; never NULL */
+long  tk_ms(void);                                 /* a clock, in milliseconds (DOS: in 55 ms steps) */
 char *tk_strdup(const char *s);
 int   tk_eq_nocase(const char *a, const char *b);  /* 1 if equal but for capitals */
 void  tk_commas(long v, char *out);                /* 9214 as "9,214"; out holds 32 */
@@ -547,7 +624,8 @@ void tk_plat_palette(const unsigned char rgb[48]);
 int  tk_plat_shapes(const unsigned char *codes, const unsigned char *dots, int n, int height);
 void tk_plat_shapes_done(void);        /* the kept shapes back; nothing if none. Safe twice */
 int  tk_plat_sizes(TK_Size *out, int max);   /* as tk_sizes */
-/* The screen to cols x rows: 0, or -1 (then at DOS's own size). After it,
+/* The screen to cols x rows (0 x 0: DOS's own): 0, or -1 (then at DOS's
+ * own size). After it,
  * tk_plat_rows and tk_plat_cols say the size the screen has. */
 int  tk_plat_set_size(int cols, int rows);
 /* Every entry of a folder but . and .., one call of each for each; each
@@ -565,6 +643,15 @@ int  tk_plat_rename(const char *from, const char *to);
  * (as tk_exec says; TK puts its shapes back itself). The exit status, or
  * -1. */
 int  tk_plat_run(const char *cmd, int flags);
+int  tk_plat_mkdir(const char *path);              /* as tk_mkdir ... */
+int  tk_plat_rmdir(const char *path);
+int  tk_plat_set_time(const char *path, long mtime);
+int  tk_plat_set_attr(const char *path, int attr);
+long long tk_plat_free(const char *path);
+int  tk_plat_long_names(const char *path);
+int  tk_plat_true_name(const char *path, char *out);   /* 0, or -1 (out not set) */
+void tk_plat_drive_dir(int letter, char *out);
+int  tk_plat_which(const char *program, char *out);
 /* The display to the program, as tk_plat_run gives it to another but
  * keeping TK's critical-error handler; and back, from whatever mode. */
 void tk_plat_give(void);
@@ -574,5 +661,8 @@ void tk_plat_take(void);
 void tk_screen_done(void);             /* TKSCREEN.C: the display's shapes and the colours TK found back */
 void tk_cells_free(void);              /* TKSCREEN.C: the cells let go, when TK gives up the screen */
 extern int tk_given;                   /* TKSCREEN.C: between tk_screen_give and tk_screen_take */
+extern int tk_boxed;                   /* TKMAIN.C: a box or menu drawn over the program since tk_paint;
+                                        * tk_progress draws the program again first */
+int  tk_menu_items(const TK_Menu *menu, TK_Item *out);   /* TKMENU.C: its items now, TK_MENU_MAX at most */
 
 #endif

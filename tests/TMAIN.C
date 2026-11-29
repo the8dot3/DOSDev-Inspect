@@ -1,6 +1,7 @@
 /* Tests of DX as a whole: MAIN.C run on scripted keys and mouse, with
  * the screen read back from TK's stand-in, at 80 x 25 and 80 x 50. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -369,7 +370,7 @@ static void help(void)
     CHECK(t_snap_has("Manual") && t_snap_has("About DX"), "the Help menu: Manual and About DX");
     t_reset();
     run(p, "<Alt-H>a<Snap>\n");
-    CHECK(t_snap_has(" About DX ") && t_snap_has("DX 0.2, the DOSDev file inspector"), "Help > About DX: its name and version");
+    CHECK(t_snap_has(" About DX ") && t_snap_has("DX " DX_VERSION ", the DOSDev file inspector"), "Help > About DX: its name and version");
 }
 
 /* DX at a screen size, with or without the panel: every frame whole. */
@@ -428,6 +429,29 @@ static int snap_row(int r, int cols, char *out, int n)
     return t_snapped;
 }
 
+/* DX.CFG in D:\BIN: written as text, or read for a line. */
+static void write_cfg(const char *text)
+{
+    FILE *f = fopen(t_host_path("D:\\BIN\\DX.CFG"), "wb");
+    if (f) {
+        fputs(text, f);
+        fclose(f);
+    }
+}
+
+static int cfg_has(const char *what)
+{
+    char line[80];
+    int found = 0;
+    FILE *f = fopen(t_host_path("D:\\BIN\\DX.CFG"), "rb");
+    while (f && fgets(line, sizeof line, f))
+        if (strstr(line, what))
+            found = 1;
+    if (f)
+        fclose(f);
+    return found;
+}
+
 /* View > Screen size: TK's list; the size chosen is kept in DX.CFG
  * beside DX.EXE, and set again when DX starts. */
 static void screen_size(void)
@@ -457,10 +481,54 @@ static void screen_size(void)
     dx_main(2, argv);
     CHECK(snap_row(2, 132, line, sizeof line) && strstr(line, " 00000000  73 69 7A 65"),
           "...and DX starts at that size the next time: 132 columns");
+    setenv("DOSDEV_SCREEN", "132x43", 1);
+    t_reset();
+    t_keys("<Snap><Alt-X>");
+    dx_main(2, argv);
+    CHECK(snap_row(59, 132, line, sizeof line) && strstr(line, "F1 Help"),
+          "DX.CFG's own size (132 x 60) wins over DOSDev's (DOSDEV_SCREEN=132x43)");
+    t_reset();
+    t_keys("<Alt-V>s<Home>\n<Alt-X>");
+    dx_main(2, argv);
+    CHECK(!cfg_has("size = 1"), "View > Screen size, its first entry (DOSDev's setting): DX.CFG forgets its own size");
+    t_reset();
+    t_keys("<Snap><Alt-X>");
+    dx_main(2, argv);
+    CHECK(snap_row(42, 132, line, sizeof line) && strstr(line, "F1 Help"),
+          "...so DX starts at DOSDev's size, 132 x 43");
+    write_cfg("[screen]\r\nsize = 100x40\r\n");
+    t_reset();
+    t_keys("<Snap><Alt-X>");
+    dx_main(2, argv);
+    CHECK(snap_row(42, 132, line, sizeof line) && strstr(line, "F1 Help"),
+          "a size of its own the display can't show: DOSDev's");
+    unsetenv("DOSDEV_SCREEN");
+    t_reset();
+    t_keys("<Snap><Alt-X>");
+    dx_main(2, argv);
+    CHECK(snap_row(24, 80, line, sizeof line) && strstr(line, "F1 Help"), "...and with no DOSDev size either: DOS's own");
+    remove(t_host_path("D:\\BIN\\DX.CFG"));
     t_reset();
     argv[0] = "D:\\NOWHERE\\DX.EXE";
     t_keys("<Alt-V>s<End>\n<Right><Alt-X>");
     CHECK(dx_main(2, argv) == 0, "a DX.CFG that can't be written: DX goes on, and says nothing");
+}
+
+/* DX /CHECK FILE: TK's check that the program starts, for DOSDev's build. */
+static void check_run(void)
+{
+    char *argv[4] = { "DX", "/CHECK", "D:\\OUT.TXT", NULL };
+    char line[80] = "";
+    FILE *f;
+    t_reset();
+    CHECK(dx_main(3, argv) == 0 && t_inits == 1 && t_dones == 1, "DX /CHECK FILE: the screen taken and given back, status 0");
+    f = fopen(t_host_path("D:\\OUT.TXT"), "rb");
+    if (f) {
+        if (!fgets(line, sizeof line, f))
+            line[0] = 0;
+        fclose(f);
+    }
+    CHECK(!strcmp(line, "DX " DX_VERSION " ok\n"), "...and FILE says \"DX 0.2.1 ok\"");
 }
 
 void test_main(void)
@@ -477,4 +545,5 @@ void test_main(void)
     help();
     sizes();
     screen_size();
+    check_run();
 }

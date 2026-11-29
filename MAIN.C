@@ -248,6 +248,16 @@ static void toggle_fields(void)
     in_panel = 0;
 }
 
+/* View > Screen size: TK's list. A size chosen is kept as DX's own; the
+ * list's first entry (DOSDev's setting) forgets DX's own. */
+static void size_chosen(int r)
+{
+    if (r == 0)
+        dx_options_save(0);
+    else if (r == TK_SIZE_DEFAULT)
+        dx_options_save(1);
+}
+
 /* A command, from a menu or from its key. */
 static void command(int cmd)
 {
@@ -259,8 +269,7 @@ static void command(int cmd)
     case CMD_VIEW: switch_view(); break;
     case CMD_PICTURE: dx_picture(); break;
     case CMD_SIZE:
-        if (tk_pick_size() == 0)
-            dx_options_save();
+        size_chosen(tk_pick_size());
         break;
     case CMD_GOTO: go_to(); break;
     case CMD_FIND: find(0); break;
@@ -317,13 +326,18 @@ static int key(int k)
     return text_mode ? dx_text_key(&text, k) : dx_hex_key(&hex, k);
 }
 
-/* DX NAME opens NAME; DX alone asks for a file with the picker. A file
+/* DX /CHECK FILE starts and stops, and writes "DX 0.2.1 ok" in FILE: a
+ * build's check that the program runs (TK's tk_check). Else:
+ * DX NAME opens NAME; DX alone asks for a file with the picker. A file
  * named on the command line that can't be opened ends DX before it takes
  * the screen, so the message stays readable at the DOS prompt. The file
  * is closed on the way out (and C's exit closes it on any other). */
 int main(int argc, char **argv)
 {
     static const TK_App app = { menus, key_row, draw, command, key };
+    int st = tk_check(argc, argv, "DX " DX_VERSION);
+    if (st >= 0)                       /* DX /CHECK FILE: started, stopped, said so in FILE */
+        return st;
     text_mode = fields_shown = in_panel = 0;
     dx_find_forget();
     if (argc > 2) {

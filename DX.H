@@ -3,7 +3,7 @@
 #ifndef DX_H
 #define DX_H
 
-#define DX_VERSION "0.2"
+#define DX_VERSION "0.2.1"
 
 /* ==== the file (FILE.C) =========================================================== */
 /* DX keeps one file open, for reading only, and one piece of it in
@@ -168,8 +168,12 @@ void dx_about_file(void);
 /* ==== options (OPTIONS.C) =========================================================== */
 /* DX.CFG, beside DX.EXE: the screen size chosen with View > Screen size,
  * as "size = 132x43" in its [screen] section. */
-void dx_options_load(const char *argv0); /* finds DX.CFG from argv[0], and sets its size */
-void dx_options_save(void);            /* keeps the size now; a file that can't be written is no error */
+/* Finds DX.CFG from argv[0], and sets the size: DX's own, else DOSDev's
+ * (DOSDEV_SCREEN), else DOS's. */
+void dx_options_load(const char *argv0);
+/* Keeps the size now as DX's own, or (forget 1) none, so DOSDev's or
+ * DOS's is used. A file that can't be written is no error. */
+void dx_options_save(int forget);
 
 /* ==== go to (GOTO.C) ================================================================ */
 /* What was typed in Go to: an offset in hex ("1A0"), in decimal with a

@@ -3,7 +3,7 @@
 DX is built on TK, the DOSDev Toolkit. TK's files are copied into `tk/`
 unchanged, from one commit of TK's repository (DOSDev-Toolkit):
 
-Commit: `46170662f0e3b403352d4727d36d836d4aa99492`
+Commit: `abd22ad9dad1045049cd967dda854aaae8085fe4`
 
 | File in DX | TK's file | Changed? |
 | --- | --- | --- |

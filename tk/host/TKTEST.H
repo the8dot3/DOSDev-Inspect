@@ -68,7 +68,13 @@ extern unsigned char t_shape_codes[64], t_shape_dots[64 * 16];
  * only DOS's own); t_lines_calls counts tk_plat_set_size; t_size_fail: the
  * next change fails, leaving DOS's size, as on DOS. */
 extern int t_lines_ok, t_lines_calls, t_size_fail;
-extern int t_given;                    /* tk_plat_give has given the display to the program */
+extern int t_given;
+/* The file work's calls: the bytes free (tk_plat_free; -1: unknown), long
+ * names (1, unless 0 here), true names refused (t_true_name_off), and
+ * DOS's PATH for tk_plat_which, as TK paths: "C:\DOSDEV;D:\TOOLS". */
+extern long long t_free;
+extern int t_lfn, t_true_name_off;
+extern char t_path[1024];                    /* tk_plat_give has given the display to the program */
 /* When set, hears one letter for each thing put back: S for the shapes,
  * P for the colours, D for the screen. A test that crashes the program in
  * a child process reads, through a pipe, what was put back, and in what
@@ -79,6 +85,7 @@ extern int t_report_fd;
 /* Drives are folders: with t_root "/tmp/x", D:\PROJ is /tmp/x/D/PROJ. */
 extern char t_root[TK_PATH];
 extern char t_dir_fail[TK_PATH];       /* a folder tk_plat_dir says it can't read */
+extern int t_dir_reads, t_file_opens, t_chdirs;   /* calls counted: tk_plat_dir, tk_plat_fopen, tk_plat_chdir */
 extern int t_rename_fail;              /* set: the next tk_plat_rename fails */
 int t_host(const char *path, char *out, size_t size);   /* the host's path for a TK path: 0, or -1 */
 /* Nothing runs: each command is kept, with its flags, the folder the last
