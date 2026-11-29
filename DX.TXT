@@ -39,17 +39,21 @@ the last row does what the key does.
 DX starts in the bytes view. F4 changes to the text view and back. F2
 shows the fields panel at the right, and hides it again.
 
-View > 50 lines changes the screen to 50 rows, and back to 25. It works
-on a VGA.
+View > Screen size lists the sizes the display can show: 80 x 25, 43
+and 50 on a VGA, and the VESA text modes the card has, up to 132 x 60.
+Enter changes to the one lit. DX keeps the size chosen in DX.CFG, in the
+folder DX.EXE is in, and starts at that size the next time. If DX can't
+write there, the size is not kept, and DX says nothing.
 
 The bytes view
 --------------
 
-Each row is an offset (the place in the file of the row's first byte,
-in hex, 8 digits), 16 bytes in hex in two groups of 8, and the same 16
-bytes as characters. Bytes from 32 to 126 show as their characters;
-all others show as dots. A byte that can't be read shows as ?? in hex
-and ? among the characters.
+Each row is an offset (the place in the file of the row's first byte, in
+hex, 8 digits), the row's bytes in hex in groups of 8, and the same
+bytes as characters. A row has as many bytes as fit, in 8s: 16 on a
+screen of 80 columns, 24 on one of 132. Bytes from 32 to 126 show as
+their characters; all others show as dots. A byte that can't be read
+shows as ?? in hex and ? among the characters.
 
 The cursor sits on one byte. It is lit in both halves of the row.
 
@@ -149,8 +153,9 @@ The fields panel
 ----------------
 
 F2 shows the fields panel at the right of the screen. It is 34 columns
-wide. The bytes window beside it is then 46 columns wide on an 80-column
-screen, so each row shows 8 bytes, not 16: the rows always fit.
+wide. The bytes window beside it has the rest of the width, and its rows
+as many bytes as fit there: 8 on a screen of 80 columns, 16 on one of
+132. The rows always fit.
 
 The panel lists the fields of the file's header: a name and a value on
 each row. A value is cut at the panel's edge. In the bytes view the
@@ -216,7 +221,7 @@ The menus
 ---------
 
   File      Open (F3), About the file, Exit (Alt+X)
-  View      Fields (F2), Text view (F4), 50 lines
+  View      Fields (F2), Text view (F4), Screen size
   Search    Find (F7), Find again (Shift+F7), Go to (F5)
   Help      Manual (F1), About DX
 

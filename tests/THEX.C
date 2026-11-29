@@ -48,6 +48,37 @@ static void layout(void)
     CHECK(dx_hex_cell(&v, 9, &row, &hc, &cc) == 0 && row == 3 && hc == 12 + 3, "...byte 9 is on the second row");
 }
 
+/* The bytes a row for each width, and for every byte of a row: its
+ * cells, and back from each of them to the byte. */
+static void widths(void)
+{
+    static const int w[] = { 44, 76, 77, 96, 109, 110, 130, 142, 143 };
+    static const int n[] = { 8, 8, 16, 16, 16, 24, 24, 24, 32 };
+    DX_Hex v;
+    int i, p, ok = 1, fits = 1;
+    dx_open(t_make_fn("WIDE.BIN", 4096, counting));
+    for (i = 0; i < 9; i++) {
+        memset(&v, 0, sizeof v);
+        dx_hex_place(&v, 2, 1, 10, w[i]);
+        if (v.per_row != n[i]) {
+            printf("    %d columns: %d a row, not %d\n", w[i], v.per_row, n[i]);
+            ok = 0;
+        }
+        for (p = 0; p < v.per_row; p++) {
+            int row, hc, cc;
+            long off = 3L * v.per_row + p;
+            if (dx_hex_cell(&v, off, &row, &hc, &cc) != 0 || row != 5 || dx_hex_at(&v, row, hc) != off
+                || dx_hex_at(&v, row, hc + 1) != off || dx_hex_at(&v, row, cc) != off)
+                ok = 0;
+            if (cc >= 1 + w[i] || (p > 0 && p % 8 == 0 && dx_hex_at(&v, row, hc - 2) != -1))
+                fits = 0;
+        }
+    }
+    CHECK(ok, "bytes a row from the width, in 8s: 8 under 77 columns, 16 from 77, 24 from 110, 32 from 143");
+    CHECK(fits, "...every character inside the area, and a space more between each group of 8");
+    dx_close();
+}
+
 static void moving(void)
 {
     DX_Hex v;
@@ -252,6 +283,7 @@ void test_hex(void)
 {
     puts("HEXVIEW.C and GOTO.C");
     layout();
+    widths();
     moving();
     status();
     drawing();

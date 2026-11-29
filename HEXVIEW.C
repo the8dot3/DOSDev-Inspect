@@ -1,12 +1,13 @@
 /* DX - the bytes view: laying out rows of bytes, and going from a cursor
  * to a cell on the screen and back.
  *
- * A row shows per_row bytes (16, or 8 in a narrow area), laid out from
+ * A row shows per_row bytes: as many as fit in the area, in groups of 8
+ * (8 on a narrow area, 16 at 80 columns, 24 at 132). It is laid out from
  * the left edge of the area, column c:
  *
  *   c+1     the row's offset, 8 hex digits
  *   c+11    byte 0's two hex digits; each byte takes 3 columns ("4D "),
- *           and with 16 a row there is one more space after byte 7
+ *           and there is one more space after each group of 8
  *   after   one space, then the same bytes as characters, one column each
  *
  * Everything here is arithmetic on that layout. The byte at offset off is
@@ -20,17 +21,21 @@
 
 #define HEX_LEFT 11                    /* where the first hex digits are, from c */
 
-/* The extra space between the two groups of 8: 1 after byte 7 of a row
- * of 16, else 0. */
-static int gap(const DX_Hex *v, int place)
-{
-    return v->per_row == 16 && place >= 8 ? 1 : 0;
-}
-
 /* The columns, from c, of the hex digits and of the character of the
- * byte in place p of a row. */
-static int hex_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * p + gap(v, p); }
-static int char_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * v->per_row + gap(v, v->per_row) + 1 + p; }
+ * byte in place p of a row. Each byte takes 3 columns, and each group of
+ * 8 bytes after the first one more (p / 8 groups come before place p).
+ * The characters start after the last group and one space: with n bytes
+ * a row, that is 3n for the bytes, n / 8 - 1 for the spaces between
+ * groups, and 1. */
+static int hex_col(int p) { return HEX_LEFT + 3 * p + p / 8; }
+static int char_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * v->per_row + v->per_row / 8 + p; }
+
+/* The columns n bytes a row need: the offset and its spaces (11), the
+ * hex and the characters (4 a byte), and the spaces between groups. */
+static int width_for(int n)
+{
+    return HEX_LEFT + 4 * n + n / 8;
+}
 
 /* The offset of the row that holds off: off with its place taken away. */
 static long row_start(const DX_Hex *v, long off)
@@ -73,7 +78,9 @@ void dx_hex_place(DX_Hex *v, int r, int c, int h, int w)
     v->c = c;
     v->h = h;
     v->w = w;
-    v->per_row = w >= DX_HEX_WIDE ? 16 : 8;
+    v->per_row = 8;                    /* the most bytes a row, in 8s, that fit in w */
+    while (width_for(v->per_row + 8) <= w)
+        v->per_row += 8;
     fit(v);
 }
 
@@ -88,7 +95,7 @@ int dx_hex_cell(const DX_Hex *v, long off, int *row, int *hex_c, int *char_c)
         return -1;
     p = (int)(off % v->per_row);
     *row = v->r + (int)line;
-    *hex_c = v->c + hex_col(v, p);
+    *hex_c = v->c + hex_col(p);
     *char_c = v->c + char_col(v, p);
     return 0;
 }
@@ -103,7 +110,7 @@ long dx_hex_at(const DX_Hex *v, int row, int col)
         return -1;
     first = v->top + (long)(row - v->r) * v->per_row;
     for (p = 0; p < v->per_row; p++) {
-        int hc = v->c + hex_col(v, p), cc = v->c + char_col(v, p);
+        int hc = v->c + hex_col(p), cc = v->c + char_col(v, p);
         if ((col == hc || col == hc + 1 || col == cc) && p < dx_size() - first)
             return first + p;
     }
@@ -209,7 +216,7 @@ static void draw_row(const DX_Hex *v, int row, long first, int focus, int (*colo
             snprintf(text, sizeof text, "??");
         else
             snprintf(text, sizeof text, "%02X", b);
-        tk_text(row, v->c + hex_col(v, p), text, at, 2);
+        tk_text(row, v->c + hex_col(p), text, at, 2);
         tk_put(row, v->c + char_col(v, p), shown_char(b), at);
     }
 }

@@ -40,13 +40,14 @@ long dx_s32(long off);                 /* dx_u32, read as a signed number */
 
 /* ==== the bytes view (HEXVIEW.C) ===================================================== */
 /* Rows of bytes: each row is its offset, the bytes in hex, and the same
- * bytes as characters. A row holds 16 bytes when the area is at least
- * DX_HEX_WIDE columns wide, else 8. One byte has the cursor. */
+ * bytes as characters. A row holds as many bytes as fit, in groups of 8:
+ * 8 bytes need 44 columns, 16 need DX_HEX_WIDE, 24 need 110, 32 need
+ * 143. One byte has the cursor. */
 #define DX_HEX_WIDE 77                 /* the columns 16 bytes a row take */
 typedef struct {
     long cursor;                       /* the offset of the byte with the cursor */
     long top;                          /* the offset of the top row: a multiple of per_row */
-    int per_row;                       /* 16 or 8 */
+    int per_row;                       /* 8, 16, 24 ...: what fits the area's width */
     int r, c, h, w;                    /* the area: rows r to r + h - 1, columns c to c + w - 1 */
 } DX_Hex;
 
@@ -155,6 +156,12 @@ void dx_panel_status(char *out, int n);
 void dx_field_line(long off, char *out, int n);
 /* File > About the file: a message with its kind, why, and its fields. */
 void dx_about_file(void);
+
+/* ==== options (OPTIONS.C) =========================================================== */
+/* DX.CFG, beside DX.EXE: the screen size chosen with View > Screen size,
+ * as "size = 132x43" in its [screen] section. */
+void dx_options_load(const char *argv0); /* finds DX.CFG from argv[0], and sets its size */
+void dx_options_save(void);            /* keeps the size now; a file that can't be written is no error */
 
 /* ==== go to (GOTO.C) ================================================================ */
 /* What was typed in Go to: an offset in hex ("1A0"), in decimal with a

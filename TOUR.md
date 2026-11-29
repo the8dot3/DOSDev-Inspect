@@ -145,7 +145,7 @@ place on the screen it was given:
 typedef struct {
     long cursor;                       /* the offset of the byte with the cursor */
     long top;                          /* the offset of the top row: a multiple of per_row */
-    int per_row;                       /* 16 or 8 */
+    int per_row;                       /* 8, 16, 24 ...: what fits the area's width */
     int r, c, h, w;                    /* the area: rows r to r + h - 1, columns c to c + w - 1 */
 } DX_Hex;
 ```
@@ -326,12 +326,15 @@ and 37 % 16 is 5, so byte 37 is in row 2 at place 5, both counted from
 0: the third row, and the sixth byte of it. The columns are arithmetic on the layout:
 
 ```c
-static int hex_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * p + gap(v, p); }
-static int char_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * v->per_row + gap(v, v->per_row) + 1 + p; }
+static int hex_col(int p) { return HEX_LEFT + 3 * p + p / 8; }
+static int char_col(const DX_Hex *v, int p) { return HEX_LEFT + 3 * v->per_row + v->per_row / 8 + p; }
 ```
 
-Each byte takes 3 columns ("4D "); `gap` adds the space between the two
-groups of 8.
+Each byte takes 3 columns ("4D "), and `p / 8` adds a space after each
+group of 8 that comes before place p. How many bytes a row has comes
+from the width: `dx_hex_place` adds 8 at a time while `width_for` (11
+columns for the offset, 4 for each byte, and the spaces between groups)
+still fits: 16 at 80 columns, 24 at 132.
 
 **Pointers to a struct.** The view's functions take `DX_Hex *v`, a pointer:
 the place in memory where `MAIN.C`'s `hex` is. `v->cursor` is that
@@ -383,7 +386,8 @@ when it is not. `HEXVIEW.C` never needs to know about fields.
 **Exercises.**
 
 1. With 16 a row, what is `char_col` for place 0? Count it on the
-   screen: `HEX_LEFT` is 11.
+   screen: `HEX_LEFT` is 11. Why do 32 bytes a row not fit on a screen of
+   132 columns?
 2. Make the wheel scroll 5 rows instead of 3. Which test fails? Change
    the test too.
 3. Add Ctrl+Left and Ctrl+Right to move 4 bytes at a time, with a test

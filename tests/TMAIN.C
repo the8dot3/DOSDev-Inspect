@@ -200,7 +200,7 @@ static void text_and_find(void)
     }
     t_reset();
     run(p, "<Alt-V><Snap><Esc>");
-    CHECK(t_snap_has("Text view") && t_snap_has("F4") && t_snap_has("50 lines") && t_snap_has("Fields"), "the View menu");
+    CHECK(t_snap_has("Text view") && t_snap_has("F4") && t_snap_has("Screen size") && t_snap_has("Fields"), "the View menu");
 
     t_reset();
     run(p, "<F7>LINE\n");
@@ -372,6 +372,97 @@ static void help(void)
     CHECK(t_snap_has(" About DX ") && t_snap_has("DX 0.1, the DOSDev file inspector"), "Help > About DX: its name and version");
 }
 
+/* DX at a screen size, with or without the panel: every frame whole. */
+static int frames_whole(int rows, int cols, int panel)
+{
+    int w = panel ? cols - DX_PANEL_W : cols, bottom = rows - 3;
+    int ok = column_is(2, bottom - 1, 0, TK_CH_VV) && column_is(2, bottom - 1, w - 1, TK_CH_VV)
+             && t_char(1, 0) == TK_CH_TLL && t_char(bottom, w - 1) == TK_CH_BRR;
+    if (panel)
+        ok = ok && column_is(2, bottom - 1, cols - 1, TK_CH_V) && t_char(bottom, cols - 1) == TK_CH_BR;
+    return ok;
+}
+
+static void sizes(void)
+{
+    static const int size[4][2] = { { 80, 25 }, { 80, 60 }, { 132, 43 }, { 132, 60 } };
+    static const int per_row[4][2] = { { 16, 8 }, { 16, 8 }, { 24, 16 }, { 24, 16 } };
+    const char *p = t_make_fn("BIG.BIN", 70000, counting);
+    int i, panel;
+    for (i = 0; i < 4; i++)
+        for (panel = 0; panel < 2; panel++) {
+            int cols = size[i][0], rows = size[i][1], n = per_row[i][panel];
+            char want[32], what[120];
+            t_reset();
+            t_cols = cols;
+            t_rows = rows;
+            run(p, panel ? "<F2><Ctrl-End>" : "<Ctrl-End>");
+            snprintf(want, sizeof want, " %08lX ", (69999L / n) * n);
+            snprintf(what, sizeof what, "%d x %d%s: %d bytes a row, the last row last, every frame whole", cols, rows,
+                     panel ? ", panel" : "", n);
+            CHECK(frames_whole(rows, cols, panel) && t_has(rows - 4, want), what);
+        }
+    t_reset();
+    t_cols = 132;
+    t_rows = 43;
+    t_mouse(TK_PRESS, 4, 1 + 11 + 3 * 21 + 2);
+    run(p, "");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 45 (69)"), "132 x 43: a press on byte 21's hex in the third row: the cursor on 69");
+    t_reset();
+    t_cols = 132;
+    t_rows = 43;
+    t_mouse(TK_PRESS, 4, 1 + 11 + 3 * 24 + 3 + 23);
+    run(p, "");
+    CHECK(t_has(TK_ROW_STATUS, "Offset 47 (71)"), "...a press on byte 23's character: the cursor on 71");
+}
+
+/* Row r of the screen kept by <Snap>, read as cols columns wide (the
+ * screen may have been another size than it is now): 1, with the text
+ * in out. */
+static int snap_row(int r, int cols, char *out, int n)
+{
+    int i;
+    for (i = 0; i < cols && i < n - 1; i++)
+        out[i] = (char)(t_snap[r * cols + i] & 0xFF);
+    out[i] = 0;
+    return t_snapped;
+}
+
+/* View > Screen size: TK's list; the size chosen is kept in DX.CFG
+ * beside DX.EXE, and set again when DX starts. */
+static void screen_size(void)
+{
+    const char *p = t_make("SIZE.BIN", "size", 4);
+    char *argv[3];
+    FILE *f;
+    char line[80] = "";
+    mkdir(t_host_path("D:\\BIN"), 0755);
+    remove(t_host_path("D:\\BIN\\DX.CFG"));
+    argv[0] = "D:\\BIN\\DX.EXE";
+    argv[1] = (char *)p;
+    argv[2] = NULL;
+    t_reset();
+    t_keys("<Alt-V>s<Snap><End>\n<Alt-X>");
+    dx_main(2, argv);
+    CHECK(t_snap_has("132 x 60") && t_snap_has(" 80 x 25"), "View > Screen size: the sizes TK offers");
+    f = fopen(t_host_path("D:\\BIN\\DX.CFG"), "rb");
+    if (f) {
+        while (fgets(line, sizeof line, f) && !strstr(line, "size"))
+            ;
+        fclose(f);
+    }
+    CHECK(strstr(line, "size = 132x60") != NULL, "...the size chosen is kept in DX.CFG beside DX.EXE");
+    t_reset();
+    t_keys("<Snap><Alt-X>");
+    dx_main(2, argv);
+    CHECK(snap_row(2, 132, line, sizeof line) && strstr(line, " 00000000  73 69 7A 65"),
+          "...and DX starts at that size the next time: 132 columns");
+    t_reset();
+    argv[0] = "D:\\NOWHERE\\DX.EXE";
+    t_keys("<Alt-V>s<End>\n<Right><Alt-X>");
+    CHECK(dx_main(2, argv) == 0, "a DX.CFG that can't be written: DX goes on, and says nothing");
+}
+
 void test_main(void)
 {
     puts("MAIN.C: DX on the screen");
@@ -384,4 +475,6 @@ void test_main(void)
     fields_panel(50);
     about_file();
     help();
+    sizes();
+    screen_size();
 }

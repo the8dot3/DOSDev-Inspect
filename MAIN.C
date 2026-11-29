@@ -13,7 +13,7 @@
 #include "MANUAL.H"                  /* DX.TXT as C strings: MANUAL */
 
 /* The commands: what the menus' items do. Any numbers above 0. */
-enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_LINES, CMD_GOTO, CMD_FIND, CMD_AGAIN,
+enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_SIZE, CMD_GOTO, CMD_FIND, CMD_AGAIN,
        CMD_MANUAL, CMD_ABOUT };
 
 static int ticked(int cmd);
@@ -31,7 +31,7 @@ static const TK_Item file_menu[] = {
 static const TK_Item view_menu[] = {
     { "~F~ields", "F2", TK_F2, CMD_FIELDS, ticked },
     { "~T~ext view", "F4", TK_F4, CMD_VIEW, ticked },
-    { "~5~0 lines", "", 0, CMD_LINES, ticked },
+    { "Screen ~s~ize...", "", 0, CMD_SIZE },
     TK_MENU_END
 };
 static const TK_Item search_menu[] = {
@@ -71,9 +71,7 @@ static int in_panel;                   /* 1: the keys go to the panel (Tab) */
 /* View's ticks: each item while what it shows is shown. */
 static int ticked(int cmd)
 {
-    if (cmd == CMD_FIELDS)
-        return fields_shown;
-    return cmd == CMD_VIEW ? text_mode : tk_rows == 50;
+    return cmd == CMD_FIELDS ? fields_shown : text_mode;
 }
 
 /* The window's title: the file's path and its size, or DX's name when
@@ -253,7 +251,10 @@ static void command(int cmd)
     case CMD_EXIT: tk_quit(); break;
     case CMD_FIELDS: toggle_fields(); break;
     case CMD_VIEW: switch_view(); break;
-    case CMD_LINES: tk_lines(tk_rows == 50 ? 25 : 50); break;
+    case CMD_SIZE:
+        if (tk_pick_size() == 0)
+            dx_options_save();
+        break;
     case CMD_GOTO: go_to(); break;
     case CMD_FIND: find(0); break;
     case CMD_AGAIN: find(1); break;
@@ -332,6 +333,7 @@ int main(int argc, char **argv)
         fputs("DX needs a text screen of at least 80 columns and 25 rows.\n", stderr);
         return 1;
     }
+    dx_options_load(argv[0]);
     if (argc < 2)
         open_file();
     tk_run();
