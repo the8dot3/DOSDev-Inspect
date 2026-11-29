@@ -64,10 +64,6 @@ int tk_init(const TK_App *app)
     was_int = signal(SIGINT, SIG_IGN);
     for (i = 0; i < NCRASH; i++)
         was[i] = signal(crash_signals[i], crashed);
-    /* So the platform knows the lines, and puts them back after a program
-     * that leaves others. */
-    if (tk_plat_rows() == 25 || tk_plat_rows() == 50)
-        tk_plat_lines(tk_plat_rows());
     tk_screen_again();
     tk_theme_set(0);
     return 0;
@@ -172,6 +168,24 @@ void tk_status(const char *left, const char *right)
         tk_text(r, 1, left, tk_attr[TK_A_STATUS], lw);
 }
 
+void tk_status_parts(const char *const *parts, int n, const char *right)
+{
+    char s[512];
+    int room = tk_cols - 2, rw = (int)strlen(right), keep, i, len;
+    if (rw)
+        room = tk_cols - 1 - rw - 2;   /* as tk_status leaves for the left text */
+    for (keep = n; keep > 1; keep--) {  /* the last dropped until the rest fit */
+        for (i = 0, len = 0; i < keep; i++)
+            len += (int)strlen(parts[i]) + (i ? 2 : 0);
+        if (len <= room)
+            break;
+    }
+    s[0] = 0;
+    for (i = 0; i < keep; i++)
+        snprintf(s + strlen(s), sizeof s - strlen(s), "%s%s", i ? "  " : "", parts[i]);
+    tk_status(s, right);
+}
+
 /* Where each item of the key row was drawn, and its key, for the mouse. */
 #define MAXKEYS 24
 static int key_from[MAXKEYS], key_to[MAXKEYS], key_of[MAXKEYS], nkeys_drawn;
@@ -231,20 +245,24 @@ int tk_pending(void)
     return tk_plat_pending();
 }
 
-/* The menus first (F10, Alt+F ...), then the program, then the keys of
- * the menus' items, which do what their items do. */
-int tk_handle(int k)
+int tk_peek(void)
+{
+    return tk_plat_peek();
+}
+
+/* An F key, or a key with Ctrl or Alt: a menu item's key of this kind is
+ * looked for before the program's key function. */
+static int accelerator(int k)
+{
+    int base = TK_KBASE(k);
+    return (k & (TK_CTRL | TK_ALT)) || (base >= TK_F1 && base <= TK_F12);
+}
+
+/* A shown item whose key is k: its command given to the program. */
+static int item_key(int k)
 {
     const TK_Menu *m;
     const TK_Item *it;
-    int cmd = tk_menu_key(k);
-    if (cmd >= 0) {
-        if (cmd > 0 && tk_app && tk_app->command)
-            tk_app->command(cmd);
-        return 1;
-    }
-    if (tk_app && tk_app->key && tk_app->key(k))
-        return 1;
     for (m = tk_app ? tk_app->menus : NULL; m && m->title; m++)
         for (it = m->items; it->cmd != -1; it++)
             if (it->label && it->key && it->key == k && (!it->shown || it->shown(it->cmd))) {
@@ -253,6 +271,23 @@ int tk_handle(int k)
                 return 1;
             }
     return 0;
+}
+
+/* The menus first (F10, Alt+F ...), then the items' accelerators, then
+ * the program, then the items' other keys (TK.H says why). */
+int tk_handle(int k)
+{
+    int cmd = tk_menu_key(k);
+    if (cmd >= 0) {
+        if (cmd > 0 && tk_app && tk_app->command)
+            tk_app->command(cmd);
+        return 1;
+    }
+    if (k != TK_MOUSE && accelerator(k) && item_key(k))
+        return 1;
+    if (tk_app && tk_app->key && tk_app->key(k))
+        return 1;
+    return k != TK_MOUSE && !accelerator(k) && item_key(k);
 }
 
 /* Draw, then a key, until tk_quit. The screen is drawn only when no key is
@@ -283,13 +318,54 @@ int tk_running(void)
     return running;
 }
 
-/* ---- the screen's lines, and other programs ------------------------------------------------- */
+/* ---- screen sizes, and other programs ------------------------------------------------------ */
+
+int tk_sizes(TK_Size *out, int max)
+{
+    return tk_plat_sizes(out, max);
+}
+
+/* Failed or not, the cells follow the size the screen has now: a change
+ * that fails leaves DOS's own size (DE 0.8's review found the cells left
+ * at the old size). */
+int tk_set_size(int cols, int rows)
+{
+    int r = tk_plat_set_size(cols, rows);
+    tk_screen_again();
+    return r == 0 && tk_rows == rows && tk_cols == cols ? 0 : -1;
+}
 
 int tk_lines(int lines)
 {
-    tk_plat_lines(lines);
-    tk_screen_again();
+    tk_set_size(tk_cols, lines);
     return tk_rows;
+}
+
+int tk_pick_size(void)
+{
+    TK_Size v[TK_MAX_SIZES];
+    char names[TK_MAX_SIZES][64], msg[120];
+    const char *items[TK_MAX_SIZES];
+    int n = tk_sizes(v, TK_MAX_SIZES), i, now = 0, k;
+    for (i = 0; i < n; i++) {
+        int here = v[i].rows == tk_rows && v[i].cols == tk_cols;
+        if (here)
+            now = i;
+        snprintf(names[i], sizeof names[i], "%s %3d x %-2d  %s", here ? "\x10" : " ", v[i].cols, v[i].rows, v[i].how);
+        items[i] = names[i];
+    }
+    k = tk_pick("Screen size", items, n, now, -1, -1);
+    if (k < 0)
+        return -1;
+    if (k == now)
+        return 0;
+    if (tk_set_size(v[k].cols, v[k].rows)) {
+        snprintf(msg, sizeof msg, "This display could not change to %d x %d. The screen is %d x %d.", v[k].cols, v[k].rows,
+                 tk_cols, tk_rows);
+        tk_message("Screen size", msg);
+        return -1;
+    }
+    return 0;
 }
 
 /* The display's own shapes for the program; TKDOS.C gives it the rest of

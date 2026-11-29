@@ -27,11 +27,15 @@ static const unsigned char role_rows[3][TK_A_COUNT] = {
     /* text  kw    type  comm  str   num   pre   sym   sel   match gut   gutc  frame title scrl */
     { 0x1E, 0x1F, 0x1B, 0x17, 0x1A, 0x1D, 0x1C, 0x1E, 0x30, 0x2F, 0x13, 0x1F, 0x1F, 0x1F, 0x31,
     /* menu  mhot  msel  mshot stat  skey  dlg   dfrm  dhot  input btn   btnsl list  lstsl help  hhead err   ghost merr  mwarn */
-      0x70, 0x74, 0x20, 0x24, 0x70, 0x74, 0x70, 0x7F, 0x7E, 0x1F, 0x20, 0x2F, 0x30, 0x2F, 0x30, 0x3F, 0x4F, 0x19, 0x4F, 0x6E },
+      0x70, 0x74, 0x20, 0x24, 0x70, 0x74, 0x70, 0x7F, 0x7E, 0x1F, 0x20, 0x2F, 0x30, 0x2F, 0x30, 0x3F, 0x4F, 0x19, 0x4F, 0x6E,
+    /* mark1 mark2 mark3 (0.2) */
+      0x1B, 0x1A, 0x1D },
     { 0x1E, 0x1F, 0x1B, 0x17, 0x1A, 0x1D, 0x1C, 0x1E, 0x30, 0x2F, 0x13, 0x1F, 0x1F, 0x1F, 0x31,
-      0x70, 0x74, 0x20, 0x24, 0x70, 0x74, 0x70, 0x7F, 0x74, 0x1F, 0x20, 0x2F, 0x30, 0x2F, 0x30, 0x3F, 0x4F, 0x19, 0x4F, 0x60 },
+      0x70, 0x74, 0x20, 0x24, 0x70, 0x74, 0x70, 0x7F, 0x74, 0x1F, 0x20, 0x2F, 0x30, 0x2F, 0x30, 0x3F, 0x4F, 0x19, 0x4F, 0x60,
+      0x1B, 0x1A, 0x1D },
     { 0x1E, 0x1F, 0x1B, 0x18, 0x1A, 0x1D, 0x1C, 0x1E, 0x30, 0x2F, 0x18, 0x1F, 0x1F, 0x1F, 0x38,
-      0x70, 0x74, 0x20, 0x24, 0x70, 0x74, 0x70, 0x7F, 0x74, 0x1F, 0x20, 0x2F, 0x30, 0x2F, 0x30, 0x3F, 0x41, 0x17, 0x41, 0x6E },
+      0x70, 0x74, 0x20, 0x24, 0x70, 0x74, 0x70, 0x7F, 0x74, 0x1F, 0x20, 0x2F, 0x30, 0x2F, 0x30, 0x3F, 0x41, 0x17, 0x41, 0x6E,
+      0x1B, 0x1A, 0x1D },
 };
 
 /* The palettes of DOSDev's themes, as 0xRRGGBB, colour 0 first. They must
@@ -142,7 +146,7 @@ static unsigned char is_code[256];
  * gave none for (then the display's own, put back if TK's were on). */
 static int give_shapes(void)
 {
-    int height = tk_rows >= 50 ? 8 : 16, i;
+    int height = tk_rows > 30 ? 8 : 16, i;   /* the 8 by 8 font above 30 rows */
     memset(is_code, 0, sizeof is_code);
     if (!(height == 16 ? has_16 : has_8)) {
         if (sh_on)
@@ -158,7 +162,7 @@ static int give_shapes(void)
 
 int tk_shapes(const unsigned char *codes, int n, const unsigned char *dots16, const unsigned char *dots8)
 {
-    int height = tk_rows >= 50 ? 8 : 16;
+    int height = tk_rows > 30 ? 8 : 16;
     if (n < 1 || n > MAXSHAPES || (!dots16 && !dots8)) {
         tk_shapes_off();
         return -1;
@@ -214,6 +218,7 @@ void tk_screen_again(void)
     free(tk_cells);
     tk_cells = tk_alloc(NULL, (size_t)tk_rows * tk_cols * sizeof *tk_cells);
     tk_fill(0, 0, tk_rows, tk_cols, ' ', 0x07);
+    tk_pointer_lost();                 /* a new screen: the mouse will say where it is */
     if (sh_n)
         give_shapes();
 }
@@ -342,7 +347,66 @@ void tk_window(int r, int c, int h, int w, const char *title, int focus)
     }
 }
 
+void tk_window_foot(int r, int c, int h, int w, const char *text)
+{
+    int n = (int)strlen(text) + 2, x;
+    if (n > w - 4)
+        n = w - 4;
+    if (!text[0] || n <= 2)
+        return;
+    x = c + (w - n) / 2;
+    tk_put(r + h - 1, x, ' ', tk_attr[TK_A_TITLE]);
+    tk_text(r + h - 1, x + 1, text, tk_attr[TK_A_TITLE], n - 2);
+    tk_put(r + h - 1, x + n - 1, ' ', tk_attr[TK_A_TITLE]);
+}
+
+/* ---- the mouse pointer --------------------------------------------------------------
+ * TK draws it itself, in every screen size: the mouse driver draws its
+ * text pointer only in the BIOS's own text modes, not in a VESA one, so
+ * the driver's stays hidden. It looks as the driver's does: the cell's
+ * colours swapped (AND 77FFh, XOR 7700h, the driver's own masks). It is
+ * never in tk_cells, which stay what the program drew: tk_show puts it on
+ * the copy that goes to the screen, and a move writes just two cells,
+ * the one left, from tk_cells, and the one reached. As DE 0.8.1 does. */
+static int ptr_r = -1, ptr_c = -1;
+
+static unsigned short pointer_look(unsigned short cell)
+{
+    return (unsigned short)((cell & 0x77FF) ^ 0x7700);
+}
+
+static int pointer_at(void)            /* its place in tk_cells, or -1 */
+{
+    return tk_cells && ptr_r >= 0 && ptr_r < tk_rows && ptr_c >= 0 && ptr_c < tk_cols ? ptr_r * tk_cols + ptr_c : -1;
+}
+
+void tk_pointer(int row, int col)
+{
+    int at = pointer_at();
+    if (row == ptr_r && col == ptr_c)
+        return;
+    if (at >= 0)
+        tk_plat_cell(ptr_r, ptr_c, tk_cells[at]);   /* what was under it */
+    ptr_r = row;
+    ptr_c = col;
+    if ((at = pointer_at()) >= 0)
+        tk_plat_cell(row, col, pointer_look(tk_cells[at]));
+}
+
+void tk_pointer_lost(void)
+{
+    ptr_r = ptr_c = -1;
+}
+
 void tk_show(int row, int col, int cursor)
 {
+    int at = pointer_at();
+    unsigned short under = 0;
+    if (at >= 0) {
+        under = tk_cells[at];
+        tk_cells[at] = pointer_look(under);   /* on the copy shown only... */
+    }
     tk_plat_show(tk_cells, row, col, cursor);
+    if (at >= 0)
+        tk_cells[at] = under;                 /* ...and tk_cells are the program's again */
 }

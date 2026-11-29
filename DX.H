@@ -68,10 +68,11 @@ void dx_hex_go(DX_Hex *v, long off);
  * colour, when not NULL, gives the colour of the byte at an offset, or
  * -1 for the usual one: PANEL.C's dx_panel_colour colours the fields. */
 void dx_hex_draw(const DX_Hex *v, int focus, int (*colour)(long off));
-/* The status row's text for the byte at off: its offset, the byte, and
- * the 16-bit and 32-bit numbers that start there, as many of those as
- * fit in width characters. */
-void dx_hex_status(long off, char *out, int width);
+/* The status row's parts for the byte at off: its offset, the byte, and
+ * the 16-bit and 32-bit numbers that start there, most important first,
+ * for tk_status_parts. Returns how many (at most DX_STATUS_PARTS). */
+#define DX_STATUS_PARTS 4
+int  dx_hex_status(long off, char parts[][64]);
 
 /* ==== the text view (TEXTVIEW.C) ===================================================== */
 /* The file as lines of text. A line starts at the file's start, after a

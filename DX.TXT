@@ -139,7 +139,8 @@ Search > Find again (Shift+F7) finds the same again, from the byte after
 the cursor.
 
 On a file over 64 KB, a box says "Searching. Esc stops it." DX looks
-for Esc after each 64 KB. Other keys pressed during a search are lost.
+for Esc after each 64 KB. Other keys pressed during a search wait,
+and do what they do when it ends.
 
 In the text view, the search starts at the cursor if it is on a line in
 sight, else at the top line.

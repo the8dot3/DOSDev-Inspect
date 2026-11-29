@@ -149,11 +149,15 @@ void dx_find_forget(void)
     have_pattern = 0;
 }
 
-/* While a search runs: 1 if Esc was pressed. A key that is not Esc is
- * taken and dropped, as TK has no way to look at a key and leave it. */
+/* While a search runs: 1 if Esc was pressed. tk_peek looks at the key
+ * that is waiting and leaves it there; only Esc is taken. Any other key
+ * waits for the search to end, and then does what it does. */
 static int esc_pressed(void)
 {
-    return tk_pending() && tk_key() == TK_ESC;
+    if (tk_peek() != TK_ESC)
+        return 0;
+    tk_key();
+    return 1;
 }
 
 /* Says, over the screen, that a long search is running. */

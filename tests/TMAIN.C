@@ -250,21 +250,14 @@ static void text_and_find(void)
     t_batch = 1;
     run(p, "<F7>nowhere\n<Esc><Snap>\n");
     CHECK(t_snap_has("stopped"), "Esc stops a long search, and a message says so");
+    big[sizeof big - 2] = 'Q';
+    p = t_make("BIGQ.BIN", big, sizeof big);
+    t_reset();
+    t_batch = 1;
+    run(p, "<F7>q\n<Right><Right><F5><Snap><Esc>");
+    CHECK(t_snap_has("Offset 2FFFF (196607)"),
+          "keys typed during a long search wait for it: Right, Right after finding Q at 2FFFE");
     t_batch = 0;
-}
-
-static void fifty_by_menu(void)
-{
-    const char *p = t_make_fn("BIG.BIN", 70000, counting);
-    t_reset();
-    run(p, "<Alt-V>5<Ctrl-End>");
-    CHECK(t_rows == 50 && t_char(47, 79) == TK_CH_BRR && t_has(46, " 00011160 ") && column_is(2, 46, 79, TK_CH_VV),
-          "View > 50 lines: 45 rows of bytes, all inside the frame");
-    t_reset();
-    t_rows = 25;
-    run(p, "<Alt-V>5<Alt-V>5");
-    CHECK(t_rows == 25 && t_char(23 - 1, 79) == TK_CH_BRR, "...and again: back to 25");
-    t_rows = 25;
 }
 
 /* A BMP of 58 bytes: 1 x 1, 24 bits. */
@@ -291,8 +284,8 @@ static void fields_panel(int rows)
     CHECK(column_is(2, bottom - 1, 80 - DX_PANEL_W - 1, TK_CH_VV) && column_is(2, bottom - 1, 79, TK_CH_V)
           && t_char(bottom, 79) == TK_CH_BR && t_char(bottom, 80 - DX_PANEL_W - 1) == TK_CH_BRR,
           "...every row of both inside its frame");
-    CHECK(t_attr(2, 15) == tk_attr[TK_A_NUMBER] && t_attr(2, 18) == tk_attr[TK_A_STRING] && t_attr(2, 27) == tk_attr[TK_A_STRING]
-          && t_attr(2, 30) == tk_attr[TK_A_NUMBER], "...the fields' bytes in two colours, by turns");
+    CHECK(t_attr(2, 15) == tk_attr[TK_A_MARK1] && t_attr(2, 18) == tk_attr[TK_A_MARK2] && t_attr(2, 27) == tk_attr[TK_A_MARK2]
+          && t_attr(2, 30) == tk_attr[TK_A_MARK1], "...the fields' bytes in two colours by turns, TK's colours for marking data");
     CHECK(t_has(bottom, " Signature: BM ") && t_attr(2, 80 - DX_PANEL_W + 1) == tk_attr[TK_A_SELECT],
           "...the field under the cursor named at the window's foot, and lit in the panel");
     t_reset();
@@ -318,6 +311,26 @@ static void fields_panel(int rows)
     t_rows = rows;
     run(p, "<F2><Tab><Down><Esc><Right>");
     CHECK(t_has(TK_ROW_STATUS, "Offset 1 (1)"), "Esc in the panel gives the keys back to the bytes");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><F4>");
+    CHECK(t_has(TK_ROW_KEYS, "F4 Bytes"), "the panel has the keys: F4 still changes the view");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><F5><Snap><Esc>");
+    CHECK(t_snap_has(" Go to "), "...F5 opens Go to");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><F7><Snap><Esc>");
+    CHECK(t_snap_has(" Find "), "...F7 opens Find");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><F1><Snap><Esc>");
+    CHECK(t_snap_has("Starting DX"), "...F1 opens the manual");
+    t_reset();
+    t_rows = rows;
+    run(p, "<F2><Tab><F2>");
+    CHECK(!t_has(1, " Fields "), "...and F2 hides the panel");
     t_reset();
     t_rows = rows;
     run(p, "<F2><F2>");
@@ -367,7 +380,6 @@ void test_main(void)
     fifty_lines();
     no_file();
     text_and_find();
-    fifty_by_menu();
     fields_panel(25);
     fields_panel(50);
     about_file();

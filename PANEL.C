@@ -8,7 +8,9 @@
  *
  * In the bytes, field 0 is drawn in one colour, field 1 in another,
  * field 2 in the first again, and so on: next to each other, two fields
- * never look like one.
+ * never look like one. The two are TK's colours for marking data,
+ * TK_A_MARK1 and TK_A_MARK2, which every theme makes plain on the
+ * window's background.
  *
  * File > About the file is here too: it says what FORMAT.C found. */
 #include <stdio.h>
@@ -31,7 +33,7 @@ int dx_panel_colour(long off)
     int i = dx_field_at(off);
     if (i < 0)
         return -1;
-    return tk_attr[i % 2 ? TK_A_STRING : TK_A_NUMBER];
+    return tk_attr[i % 2 ? TK_A_MARK2 : TK_A_MARK1];
 }
 
 /* A row of the list: the name in 12 columns, then the value. TK_List

@@ -771,7 +771,7 @@ int dx_panel_colour(long off)
     int i = dx_field_at(off);
     if (i < 0)
         return -1;
-    return tk_attr[i % 2 ? TK_A_STRING : TK_A_NUMBER];
+    return tk_attr[i % 2 ? TK_A_MARK2 : TK_A_MARK1];
 }
 ```
 

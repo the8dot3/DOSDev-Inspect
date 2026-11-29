@@ -117,28 +117,38 @@ static void moving(void)
     dx_close();
 }
 
+/* The status row's parts for the byte at off, joined two spaces apart
+ * as tk_status_parts joins them, into s. */
+static void status_of(long off, char *s)
+{
+    char parts[DX_STATUS_PARTS][64];
+    int n = dx_hex_status(off, parts), i;
+    s[0] = 0;
+    for (i = 0; i < n; i++) {
+        if (i)
+            strcat(s, "  ");
+        strcat(s, parts[i]);
+    }
+}
+
 static void status(void)
 {
     static const unsigned char b[] = { 'M', 'Z', 0x90, 0x00, 0x01 };
-    char s[200];
+    char s[300];
     dx_open(t_make("STATUS.BIN", b, sizeof b));
-    dx_hex_status(0, s, 78);
+    status_of(0, s);
     CHECK(strcmp(s, "Offset 0 (0)  Byte 4D (77) 'M'  16-bit 23117  32-bit 9460301") == 0,
-          "the status row: offset, byte, the 16-bit and 32-bit numbers");
-    dx_hex_status(2, s, 78);
+          "the status row's parts: offset, byte, the 16-bit and 32-bit numbers");
+    status_of(2, s);
     CHECK(strcmp(s, "Offset 2 (2)  Byte 90 (144)  16-bit 144") == 0, "...a byte that is not a letter has no character");
-    dx_hex_status(3, s, 78);
+    status_of(3, s);
     CHECK(strcmp(s, "Offset 3 (3)  Byte 00 (0)  16-bit 256") == 0, "...no 32-bit number where fewer than 4 bytes are left");
-    dx_hex_status(4, s, 78);
+    status_of(4, s);
     CHECK(strcmp(s, "Offset 4 (4)  Byte 01 (1)") == 0, "...nor a 16-bit one at the last byte");
-    dx_hex_status(0, s, 40);
-    CHECK(strcmp(s, "Offset 0 (0)  Byte 4D (77) 'M'") == 0 && strlen(s) <= 40, "...a part that does not fit is left out, whole");
-    dx_hex_status(0, s, 5);
-    CHECK(strlen(s) <= 5, "...even the first");
 
     dx_open(t_make_fn("SHRUNK.BIN", 2 * DX_BUF, counting));
     CHECK(truncate(t_host_path("D:\\SHRUNK.BIN"), 10) == 0, "(a file cut short while DX has it open)");
-    dx_hex_status(DX_BUF + 1, s, 78);
+    status_of(DX_BUF + 1, s);
     CHECK(strstr(s, "could not be read") != NULL, "...the status row says part of it could not be read");
     dx_close();
 }
@@ -196,9 +206,9 @@ static void huge(void)
     dx_hex_draw(&v, 1, NULL);
     tk_show(0, 0, 0);
     CHECK(t_has(21, " 7FFFFFFFFFFFFFF0  ?? ") || t_has(21, "?? ??"), "...the rows are drawn");
-    dx_hex_status(LONG_MAX - 1, s, 78);
+    status_of(LONG_MAX - 1, s);
     CHECK(strstr(s, "Byte ??") && !strstr(s, "16-bit"), "...the status row at the last byte: no 16-bit number");
-    dx_hex_status(LONG_MAX - 3, s, 78);
+    status_of(LONG_MAX - 3, s);
     CHECK(strstr(s, "16-bit") && !strstr(s, "32-bit"), "...three bytes from the end: a 16-bit number, no 32-bit");
     dx_close();
     tk_done();

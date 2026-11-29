@@ -227,46 +227,29 @@ void dx_hex_draw(const DX_Hex *v, int focus, int (*colour)(long off))
     }
 }
 
-/* Adds part to out, after two spaces, if it fits in width; returns 0
- * when it did not fit, so the parts after it are left out too. */
-static int add_part(char *out, const char *part, int width)
+/* The status row's parts for the byte at off, most important first:
+ * the offset, the byte, and the 16-bit and 32-bit numbers that start
+ * there (left out where fewer bytes are left). MAIN.C gives them to TK's
+ * tk_status_parts, which drops the last ones, whole, when the row is too
+ * narrow. Returns how many parts there are. */
+int dx_hex_status(long off, char parts[][64])
 {
-    size_t n = strlen(out), sep = n ? 2 : 0;
-    if (n + sep + strlen(part) > (size_t)width)
-        return 0;
-    if (sep)
-        strcat(out, "  ");
-    strcat(out, part);
-    return 1;
-}
-
-void dx_hex_status(long off, char *out, int width)
-{
-    char part[64];
-    int b = dx_byte(off);
-    out[0] = 0;
+    int b = dx_byte(off), n = 0;
     if (dx_failed()) {
-        snprintf(part, sizeof part, "Part of the file could not be read: it may have changed.");
-        add_part(out, part, width);
-        return;
+        snprintf(parts[n++], 64, "Part of the file could not be read: it may have changed.");
+        return n;
     }
-    snprintf(part, sizeof part, "Offset %lX (%ld)", (unsigned long)off, off);
-    if (!add_part(out, part, width))
-        return;
+    snprintf(parts[n++], 64, "Offset %lX (%ld)", (unsigned long)off, off);
     if (b < 0)
-        snprintf(part, sizeof part, "Byte ??");
+        snprintf(parts[n++], 64, "Byte ??");
     else if (b >= 32 && b <= 126)
-        snprintf(part, sizeof part, "Byte %02X (%d) '%c'", b, b, b);
+        snprintf(parts[n++], 64, "Byte %02X (%d) '%c'", b, b, b);
     else
-        snprintf(part, sizeof part, "Byte %02X (%d)", b, b);
-    if (!add_part(out, part, width))
-        return;
+        snprintf(parts[n++], 64, "Byte %02X (%d)", b, b);
     /* dx_has first: dx_u32 adds 3 to off, which must still be in the file. */
-    if (!dx_has(off, 2))
-        return;
-    snprintf(part, sizeof part, "16-bit %u", dx_u16(off));
-    if (!add_part(out, part, width) || !dx_has(off, 4))
-        return;
-    snprintf(part, sizeof part, "32-bit %lu", dx_u32(off));
-    add_part(out, part, width);
+    if (dx_has(off, 2))
+        snprintf(parts[n++], 64, "16-bit %u", dx_u16(off));
+    if (dx_has(off, 4))
+        snprintf(parts[n++], 64, "32-bit %lu", dx_u32(off));
+    return n;
 }

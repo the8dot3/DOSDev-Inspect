@@ -89,6 +89,18 @@ static void title(char *out, size_t n)
     snprintf(out, n, "%s, %s %s", dx_name(), size, dx_size() == 1 ? "byte" : "bytes");
 }
 
+/* The status row in the bytes view: HEXVIEW.C's parts, through TK, which
+ * leaves out the last ones when the row is too narrow. */
+static void status_parts(void)
+{
+    char parts[DX_STATUS_PARTS][64];
+    const char *p[DX_STATUS_PARTS];
+    int n = dx_hex_status(hex.cursor, parts), i;
+    for (i = 0; i < n; i++)
+        p[i] = parts[i];
+    tk_status_parts(p, n, "");
+}
+
 /* The status row: the numbers at the cursor (or the text view's place,
  * or, while the panel has the keys, the field lit in it), or why there
  * are none. */
@@ -104,28 +116,20 @@ static void status(void)
         dx_panel_status(s, width + 1);   /* the field lit, with its whole value */
     else if (text_mode)
         dx_text_status(&text, s, width);
-    else
-        dx_hex_status(hex.cursor, s, width);
+    else {
+        status_parts();
+        return;
+    }
     tk_status(s, "");
 }
 
 /* The field under the cursor, named in the bottom edge of the bytes
- * window (w columns wide), as a window's title is in its top edge. */
+ * window (w columns wide), as its title is in the top edge. */
 static void field_foot(int w)
 {
     char s[96];
-    int n, row = TK_DESK_TOP + TK_DESK_ROWS - 1;
-    dx_field_line(hex.cursor, s + 1, (int)sizeof s - 2);
-    n = (int)strlen(s + 1);
-    if (n == 0 || w < 8)
-        return;
-    s[0] = ' ';
-    s[n + 1] = ' ';
-    s[n + 2] = 0;
-    n += 2;
-    if (n > w - 4)
-        n = w - 4;
-    tk_text(row, (w - n) / 2, s, tk_attr[TK_A_TITLE], n);
+    dx_field_line(hex.cursor, s, (int)sizeof s);
+    tk_window_foot(TK_DESK_TOP, 0, TK_DESK_ROWS, w, s);
 }
 
 /* TK calls this whenever it draws: the window over the desktop, the
