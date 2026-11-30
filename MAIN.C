@@ -334,22 +334,30 @@ static int key(int k)
     return text_mode ? dx_text_key(&text, k) : dx_hex_key(&hex, k);
 }
 
-/* DX /CHECK FILE starts and stops, and writes "DX 0.2.1 ok" in FILE: a
+/* DX /CHECK FILE starts and stops, and writes "DX 0.3.1 ok" in FILE: a
  * build's check that the program runs (TK's tk_check). Else:
- * DX NAME opens NAME; DX alone asks for a file with the picker. A file
+ * DX NAME opens NAME; DX /SHOW NAME also shows it as a picture first, if
+ * it is one DX can show (DS starts DX so on a picture); DX alone asks
+ * for a file with the picker. A file
  * named on the command line that can't be opened ends DX before it takes
  * the screen, so the message stays readable at the DOS prompt. The file
  * is closed on the way out (and C's exit closes it on any other). */
 int main(int argc, char **argv)
 {
     static const TK_App app = { menus, key_row, draw, command, key };
-    int st = tk_check(argc, argv, "DX " DX_VERSION);
+    int st = tk_check(argc, argv, "DX " DX_VERSION), show = 0;
+    DX_PicInfo pi;
     if (st >= 0)                       /* DX /CHECK FILE: started, stopped, said so in FILE */
         return st;
     text_mode = fields_shown = in_panel = 0;
     dx_find_forget();
+    if (argc == 3 && (argv[1][0] == '/' || argv[1][0] == '-') && tk_eq_nocase(argv[1] + 1, "SHOW")) {
+        show = 1;                      /* DX /SHOW NAME: a picture shown first (DS does this) */
+        argv++;
+        argc--;
+    }
     if (argc > 2) {
-        fputs("DX opens one file: DX NAME, or DX alone to pick one.\n", stderr);
+        fputs("DX opens one file: DX NAME, DX /SHOW NAME (a picture shown first), or DX alone to pick one.\n", stderr);
         return 1;
     }
     if (argc == 2 && dx_open(argv[1]) != 0) {
@@ -365,6 +373,8 @@ int main(int argc, char **argv)
     dx_options_load(argv[0]);
     if (argc < 2)
         open_file();
+    if (show && dx_pic_info(&pi) == 0)
+        dx_picture();                  /* Esc there: the bytes, as after F9 */
     tk_run();
     tk_done();
     dx_close();

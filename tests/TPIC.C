@@ -500,6 +500,37 @@ static void showing(void)
           "...the picture in the middle of the screen, the background around");
     CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)") && t_has(1, "SHOW.BMP") && !t_given, "...and DX's screen as it was, TK's again");
 
+    /* DX /SHOW NAME: the picture first (DS starts DX so on a picture) */
+    {
+        char *show[4];
+        show[0] = "DX";
+        show[1] = "/SHOW";
+        show[2] = (char *)p;
+        show[3] = NULL;
+        t_reset();
+        t_gfx_reset();
+        t_keys("<Esc><Alt-X>");
+        CHECK(dx_main(3, show) == 0 && t_gfx_enters == 1 && t_gfx_leaves == 1 && t_gfx_frame && t_gfx_frame[99 * 320 + 160] == 2,
+              "DX /SHOW SHOW.BMP: the picture at once; Esc goes to its bytes (DX 0.3.1)");
+        CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)") && t_has(1, "SHOW.BMP"), "...DX's screen after it");
+        show[1] = "/show";
+        t_reset();
+        t_gfx_reset();
+        t_keys("<Esc><Alt-X>");
+        CHECK(dx_main(3, show) == 0 && t_gfx_enters == 1, ".../show in small letters too");
+        t_reset();
+        t_gfx_reset();
+        t_keys("<Alt-X>");
+        CHECK(dx_main(2, argv) == 0 && t_gfx_enters == 0, "DX SHOW.BMP, as typed by hand: its bytes, as before");
+        show[1] = "/SHOW";
+        show[2] = (char *)t_make("NOPIC.TXT", "some text", 9);
+        t_reset();
+        t_gfx_reset();
+        t_keys("<Snap><Alt-X>");
+        CHECK(dx_main(3, show) == 0 && t_gfx_enters == 0 && !t_snap_has("BMP and PCX") && t_has(1, "NOPIC.TXT"),
+              "DX /SHOW on a file that is no picture DX can show: its bytes, no message");
+    }
+
     t_reset();
     t_gfx_reset();
     t_gfx_fail = 1;

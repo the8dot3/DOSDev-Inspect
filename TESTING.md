@@ -1,4 +1,4 @@
-# Testing DX 0.3 by hand
+# Testing DX 0.3.1 by hand
 
 These are the checks to do in DOS, in DOSDev, with a real screen and a
 mouse. The automatic tests (`make test`) run DX on Linux with a stand-in
@@ -15,9 +15,20 @@ Shift. **Enter**, **Esc**, **Tab**, **F1** to **F10**, **PgUp**,
 **PgDn**, **Home**, **End** and the arrows are the keys with those
 names. "Type 1A0" means type those letters, then press Enter.
 
-You need the file `dx-0.3.ddev` (in `dist/` of this repository).
+You need the file `dx-0.3.1.ddev` (in `dist/` of this repository).
 
-## What is new in 0.3
+## What is new in 0.3.1
+
+1. Start DS, select a `.BMP` and press **Enter**.
+   You should see the picture at once. **Esc** shows its bytes.
+2. In the Workbench, type `DX` and a `.BMP`'s name.
+   You should see its bytes, as before; **F9** shows the picture.
+3. Start DS from DOSDev's menu, then DX from DS, and open DX's File
+   menu: the one Exit. Leave DX and DS by Exit to DOS.
+   You should see "This is a DOS prompt: type EXIT to go back to
+   DOSDev." above the prompt.
+
+## What was new in 0.3
 
 Do part A first; call these "0.3 step 1" and so on.
 
@@ -37,7 +48,7 @@ Do part A first; call these "0.3 step 1" and so on.
 
 ## A. Adding DX
 
-1. In DOSDev, choose Modules > Add a package, and pick `dx-0.3.ddev`.
+1. In DOSDev, choose Modules > Add a package, and pick `dx-0.3.1.ddev`.
    You should see DX listed as added.
 2. Open the Workbench and type `DX`.
    You should see a menu bar (File, View, Search, Help), a window, and
