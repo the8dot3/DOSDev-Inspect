@@ -528,7 +528,52 @@ static void check_run(void)
             line[0] = 0;
         fclose(f);
     }
-    CHECK(!strcmp(line, "DX " DX_VERSION " ok\n"), "...and FILE says \"DX 0.2.1 ok\"");
+    CHECK(!strcmp(line, "DX " DX_VERSION " ok\n"), "...and FILE says \"DX " DX_VERSION " ok\"");
+}
+
+/* DX 0.3: two ways out; File > Open in the open file's folder */
+static void dx03(void)
+{
+    int st;
+    const char *p = t_make("TWO.BIN", "two", 3);
+    unsetenv("DOSDEV_BACK");
+    t_reset();
+    st = run(p, "<Alt-F><Snap><Esc>");
+    CHECK(st == 0 && t_snap_has(" Exit ") && !t_snap_has("Exit to DOS"), "from a DOS prompt: File > Exit (Alt+X), code 0");
+    setenv("DOSDEV_BACK", "1", 1);
+    t_reset();
+    st = run(p, "<Alt-F><Snap><Esc>");
+    CHECK(st == 100 && t_snap_has("Exit to DOSDev") && t_snap_has("Exit to DOS "),
+          "started by DOSDev's menu: Exit to DOSDev (Alt+X) ends with 100");
+    t_reset();
+    t_keys("<Alt-F>s");
+    {
+        char *argv[3] = { "DX", (char *)p, NULL };
+        st = dx_main(2, argv);
+    }
+    CHECK(st == 0, "...Exit to DOS ends with 0");
+    unsetenv("DOSDEV_BACK");
+
+    mkdir(t_host_path("D:\\DEEP"), 0755);
+    mkdir(t_host_path("D:\\DEEP\\A_LONG_FOLDER_NAME"), 0755);
+    t_make("DEEP/A_LONG_FOLDER_NAME/ONE.BIN", "one", 3);
+    t_make("DEEP/A_LONG_FOLDER_NAME/TWO.BIN", "two", 3);
+    t_reset();
+    run("D:\\DEEP\\A_LONG_FOLDER_NAME\\ONE.BIN", "<F3><Snap><Esc>");
+    CHECK(t_snap_has("D:\\DEEP\\A_LONG_FOLDER_NAME") && t_snap_has("TWO.BIN"),
+          "DX D:\\DEEP\\...\\ONE.BIN, F3: the picker starts in the file's folder");
+    CHECK(chdir(t_host_path("D:\\DEEP\\A_LONG_FOLDER_NAME")) == 0, "(DOS in that folder)");
+    t_reset();
+    run("ONE.BIN", "<F3><Snap><Esc>");
+    CHECK(t_has(1, "D:\\DEEP\\A_LONG_FOLDER_NAME\\ONE.BIN") && t_snap_has("TWO.BIN"),
+          "DX ONE.BIN (a name alone): its whole path, and F3 starts in its folder");
+    t_reset();
+    run("D:/DEEP/A_LONG_FOLDER_NAME/ONE.BIN", "");
+    CHECK(t_has(1, "\\") && !t_has(1, "/"), "...a path with / is shown with \\");
+    CHECK(chdir(t_host_path("D:\\")) == 0, "(back to D:\\)");
+    t_reset();
+    run(NULL, "<Snap><Esc>");
+    CHECK(t_snap_has("D:\\") && !t_snap_has("Drives"), "DX alone: the picker starts in DOS's folder, not at the drives");
 }
 
 void test_main(void)
@@ -546,4 +591,5 @@ void test_main(void)
     sizes();
     screen_size();
     check_run();
+    dx03();
 }

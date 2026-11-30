@@ -26,7 +26,7 @@ static const TK_Item file_menu[] = {
     { "~O~pen...", "F3", TK_F3, CMD_OPEN },
     { "~A~bout the file", "", 0, CMD_ABOUT_FILE },
     TK_MENU_LINE,
-    { "E~x~it", "Alt+X", TK_ALT | 'X', CMD_EXIT },
+    TK_EXIT_ITEMS(CMD_EXIT),           /* Exit; or, from DOSDev's menu, to DOSDev and to DOS */
     TK_MENU_END
 };
 static const TK_Item view_menu[] = {
@@ -203,16 +203,24 @@ static void go(long off)
         dx_text_go(&text, off);
 }
 
-/* File > Open: the file picker, in the open file's folder. A file that
- * can't be opened is said so, and the open one stays. */
+/* File > Open: the file picker, in the open file's folder (dx_name is
+ * a whole path), else in the folder of the file picked last in this run,
+ * else in the folder DOS is in. A file that can't be opened is said so,
+ * and the open one stays. */
+static char last_dir[TK_PATH];         /* the folder of the file picked last */
+
 static void open_file(void)
 {
     char path[TK_PATH], dir[TK_PATH], msg[TK_PATH + 64];
-    dir[0] = 0;
     if (dx_is_open())
         tk_parent(dx_name(), dir);
+    else if (last_dir[0])
+        snprintf(dir, sizeof dir, "%s", last_dir);
+    else
+        tk_cwd(dir);
     if (tk_pick_file("Open a file", dir, path, TK_DIR_HIDDEN) != 0)
         return;
+    tk_parent(path, last_dir);
     if (dx_open(path) != 0) {
         snprintf(msg, sizeof msg, "DX could not open %s.", path);
         tk_message("Open", msg);
@@ -360,5 +368,5 @@ int main(int argc, char **argv)
     tk_run();
     tk_done();
     dx_close();
-    return 0;
+    return tk_exit_code();             /* 100: back to DOSDev's menu (it started DX); 0: DOS */
 }

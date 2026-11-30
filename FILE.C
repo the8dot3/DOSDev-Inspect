@@ -13,13 +13,14 @@
  *
  * The file is opened "rb": for reading only, and as bytes ("b"), so that
  * the C library on DOS never turns CR LF into LF or stops at Ctrl+Z. */
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "TK.H"
 #include "DX.H"
 
 static FILE *file;                     /* the open file, or NULL */
-static char name[TK_PATH];             /* its path, as it was given */
+static char name[TK_PATH];             /* its whole path, "D:\PROJ\MAIN.EXE" */
 static long size;                      /* its size when it was opened */
 static unsigned char buf[DX_BUF];      /* one piece of it */
 static long buf_start = -1;            /* where that piece starts in the file; -1: none read yet */
@@ -44,10 +45,35 @@ static long size_of(FILE *f)
 /* Opens path for reading. The new file is opened first, and only when
  * that worked is the old one closed: a name typed wrong leaves the file
  * the user had. */
+/* A path made whole, as DOS writes it: "MAIN.EXE" (in the folder DOS is
+ * in) becomes "D:\PROJ\MAIN.EXE", "\X\Y" gets the drive, / becomes \.
+ * So File > Open can start in the open file's folder however DX was
+ * started (DX MAIN.EXE, from DS, from DOSDev). */
+static void whole_path(const char *path, char *out)
+{
+    char here[TK_PATH];
+    int i;
+    if (isalpha((unsigned char)path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/'))
+        snprintf(out, TK_PATH, "%s", path);
+    else {
+        tk_cwd(here);                  /* "D:\PROJ" */
+        if (path[0] == '\\' || path[0] == '/')
+            snprintf(out, TK_PATH, "%c:%s", here[0], path);
+        else if (tk_join(here, path, out))
+            snprintf(out, TK_PATH, "%s", path);   /* too long to make whole: as it was */
+    }
+    for (i = 0; out[i]; i++)
+        if (out[i] == '/')
+            out[i] = '\\';
+}
+
 int dx_open(const char *path)
 {
-    FILE *f = tk_fopen(path, "rb");
+    char whole[TK_PATH];
+    FILE *f;
     long n;
+    whole_path(path, whole);
+    f = tk_fopen(whole, "rb");
     if (!f)
         return -1;
     /* C's library keeps a buffer of its own for each file. DX has one
@@ -62,7 +88,7 @@ int dx_open(const char *path)
     dx_close();
     file = f;
     size = n;
-    snprintf(name, sizeof name, "%s", path);
+    snprintf(name, sizeof name, "%s", whole);
     return 0;
 }
 

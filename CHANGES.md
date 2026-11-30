@@ -1,5 +1,24 @@
 # What changed in DX
 
+## 0.3
+
+2026-11-30.
+
+- On TK 0.4 (d6f2798).
+- Two ways out: started from DOSDev's menu, File has Exit to DOSDev
+  (Alt+X; exit code 100, and DOSDev closes the DOS session, so its menu
+  is back) and Exit to DOS (code 0). Started any other way, the one Exit
+  (Alt+X), as before.
+- File > Open starts in the folder of the file that is open, however DX
+  was started (`DX NAME` with a name alone, a path with `/`, from DS):
+  DX keeps the file's whole path. With no file open, it starts in the
+  folder of the file picked last, else in the folder DOS is in, not at
+  the list of drives.
+- In a question, Home and End light the first and the last button; in
+  a short list, PgUp and PgDn move a page and the wheel scrolls (TK 0.4).
+- `make dos-test` runs DX in real DOS (DOSBox-X) and checks both exits;
+  `make release` checks the version and makes `dist/`.
+
 ## 0.2.1
 
 2026-11-29.

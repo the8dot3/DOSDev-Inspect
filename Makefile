@@ -14,6 +14,12 @@
 #                    tests/package.sh
 #   make dist        the package copied into dist/, with SHA256SUMS and
 #                    ABOUT.md, to be committed
+#   make dos-test    DX.EXE in real DOS (DOSBox-X): menus, sizes, a
+#                    dialog, both exits and their codes (tests/dos/dostest.sh
+#                    says what it needs; skipped, saying why, without it)
+#   make release     the version checked, the tests, the package into
+#                    dist/; prints the git commands to commit and tag
+#                    (tools/release.sh)
 #   make clean       removes the output folder
 # The compiler is found on PATH; name another with CC=. The output folder
 # is OUT (build by default). The source files are the ones FILES.RSP
@@ -130,4 +136,10 @@ tk-refresh:
 clean:
 > rm -rf $(OUT)
 
-.PHONY: all test package dist tk-refresh clean
+dos-test: $(OUT)/DX.EXE
+> sh tests/dos/dostest.sh $(OUT)/DX.EXE
+
+release:
+> sh tools/release.sh $(OUT)
+
+.PHONY: all test package dist dos-test release tk-refresh clean
