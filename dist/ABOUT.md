@@ -1,9 +1,9 @@
-# DX 0.3, built
+# DX 0.3.1, built
 
-These are the built files of DX 0.3, made by `make dist` from this
-repository: the source as of commit f5f6cbb.
+These are the built files of DX 0.3.1, made by `make dist` from this
+repository: the source as of commit 1746727.
 
-- `dx-0.3.ddev`: the package for DOSDev. In DOSDev: Modules > Add a
+- `dx-0.3.1.ddev`: the package for DOSDev. In DOSDev: Modules > Add a
   package, pick this file, then type `DX NAME` in the Workbench.
 - `SHA256SUMS`: its checksum, to check a download: `sha256sum -c SHA256SUMS`.
 
