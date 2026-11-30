@@ -507,6 +507,24 @@ static void screen_size(void)
     t_keys("<Snap><Alt-X>");
     dx_main(2, argv);
     CHECK(snap_row(24, 80, line, sizeof line) && strstr(line, "F1 Help"), "...and with no DOSDev size either: DOS's own");
+    /* DX /SHOW NAME (DS starts DX so on a picture) reads the same DX.CFG */
+    write_cfg("[screen]\r\nsize = 132x60\r\n");
+    {
+        char *show[4];
+        show[0] = argv[0];
+        show[1] = "/SHOW";
+        show[2] = argv[1];
+        show[3] = NULL;
+        t_reset();
+        t_keys("<Snap><Alt-X>");
+        dx_main(3, show);
+        CHECK(snap_row(59, 132, line, sizeof line) && strstr(line, "F1 Help"),
+              "DX /SHOW NAME: DX.CFG beside DX.EXE is read (132 x 60), as for DX NAME");
+        t_reset();
+        t_keys("<Alt-V>s<Home>\n<Alt-X>");
+        dx_main(3, show);
+        CHECK(!cfg_has("size = 1"), "...and written there, not in the top folder of the drive");
+    }
     remove(t_host_path("D:\\BIN\\DX.CFG"));
     t_reset();
     argv[0] = "D:\\NOWHERE\\DX.EXE";

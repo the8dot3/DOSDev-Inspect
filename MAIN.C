@@ -346,6 +346,7 @@ int main(int argc, char **argv)
 {
     static const TK_App app = { menus, key_row, draw, command, key };
     int st = tk_check(argc, argv, "DX " DX_VERSION), show = 0;
+    const char *self = argv[0];        /* DX's own path, for DX.CFG beside it (kept: /SHOW shifts argv) */
     DX_PicInfo pi;
     if (st >= 0)                       /* DX /CHECK FILE: started, stopped, said so in FILE */
         return st;
@@ -370,7 +371,7 @@ int main(int argc, char **argv)
         fputs("DX needs a text screen of at least 80 columns and 25 rows.\n", stderr);
         return 1;
     }
-    dx_options_load(argv[0]);
+    dx_options_load(self);
     if (argc < 2)
         open_file();
     if (show && dx_pic_info(&pi) == 0)

@@ -5,7 +5,8 @@
 2026-11-30. On TK 0.4.1. Fixes from two walk-throughs of DOSDev 0.21.0.
 
 - `DX /SHOW NAME` shows a picture first (Esc: its bytes). DS starts DX
-  so on a `.BMP` or `.PCX`. `DX NAME` typed by hand is as before.
+  so on a `.BMP` or `.PCX`. `DX NAME` typed by hand is as before. DX.CFG
+  is read and written beside DX.EXE then too.
 - After Exit to DOS (started by DOSDev's menu), the prompt says "This is
   a DOS prompt: type EXIT to go back to DOSDev." (TK 0.4.1).
 - DX.TXT says plainly when File has the one Exit: started from DS or
