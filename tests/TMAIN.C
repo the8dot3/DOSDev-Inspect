@@ -570,6 +570,38 @@ static void dx03(void)
     t_reset();
     run("D:/DEEP/A_LONG_FOLDER_NAME/ONE.BIN", "");
     CHECK(t_has(1, "\\") && !t_has(1, "/"), "...a path with / is shown with \\");
+
+    /* the forms DOS takes: X:NAME, ..\\NAME, X:..\\NAME, . (DX 0.3 review) */
+    CHECK(chdir(t_host_path("D:\\DEEP\\A_LONG_FOLDER_NAME")) == 0, "(DOS in D:\\DEEP\\A_LONG_FOLDER_NAME)");
+    t_make("DEEP/UP.BIN", "up", 2);
+    t_reset();
+    st = run("D:ONE.BIN", "");
+    CHECK(st == 0 && t_has(1, "D:\\DEEP\\A_LONG_FOLDER_NAME\\ONE.BIN"), "DX D:ONE.BIN (a drive and a name): opens, in that drive's folder");
+    t_reset();
+    st = run("d:ONE.BIN", "");
+    CHECK(st == 0, "...the drive in a small letter too");
+    t_reset();
+    st = run("..\\UP.BIN", "<F3><Snap><Esc>");
+    CHECK(st == 0 && t_has(1, "D:\\DEEP\\UP.BIN") && !t_has(1, ".."), "DX ..\\UP.BIN: the path kept is D:\\DEEP\\UP.BIN, no ..");
+    CHECK(t_snap_has("D:\\DEEP") && !t_snap_has("\\..") && t_snap_has("A_LONG_FOLDER_NAME"), "...F3 starts in D:\\DEEP");
+    t_reset();
+    run("..\\UP.BIN", "<F3><Bksp><Snap><Esc>");
+    CHECK(t_snap_has("DEEP") && !t_snap_has("A_LONG_FOLDER_NAME"), "...and Backspace in it goes up, to D:\\");
+    t_reset();
+    st = run("D:..\\UP.BIN", "");
+    CHECK(st == 0 && t_has(1, "D:\\DEEP\\UP.BIN"), "DX D:..\\UP.BIN: D:\\DEEP\\UP.BIN");
+    t_reset();
+    st = run(".\\ONE.BIN", "");
+    CHECK(st == 0 && t_has(1, "D:\\DEEP\\A_LONG_FOLDER_NAME\\ONE.BIN"), "DX .\\ONE.BIN: no . kept");
+    t_reset();
+    st = run("D:\\DEEP\\.\\A_LONG_FOLDER_NAME\\..\\UP.BIN", "");
+    CHECK(st == 0 && t_has(1, "D:\\DEEP\\UP.BIN"), "DX D:\\DEEP\\.\\A_LONG_FOLDER_NAME\\..\\UP.BIN: D:\\DEEP\\UP.BIN");
+    t_reset();
+    st = run("..\\..\\..\\..\\DEEP\\UP.BIN", "");
+    CHECK(st == 0 && t_has(1, "D:\\DEEP\\UP.BIN"), "...more .. than folders: they stop at the drive's top, as DOS");
+    CHECK(quietly("ONE.BIN\\") == 1, "DX ONE.BIN\\ (a backslash after it): can't be opened, ends with 1");
+    CHECK(quietly("") == 1, "DX \"\" (an empty argument): ends with 1, nothing opened");
+    CHECK(quietly("..\\") == 1, "DX ..\\ (a folder): ends with 1");
     CHECK(chdir(t_host_path("D:\\")) == 0, "(back to D:\\)");
     t_reset();
     run(NULL, "<Snap><Esc>");

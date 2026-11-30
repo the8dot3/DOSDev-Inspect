@@ -4,7 +4,7 @@
 
 2026-11-30.
 
-- On TK 0.4 (d6f2798).
+- On TK 0.4 (the commit is in SHARED.md).
 - Two ways out: started from DOSDev's menu, File has Exit to DOSDev
   (Alt+X; exit code 100, and DOSDev closes the DOS session, so its menu
   is back) and Exit to DOS (code 0). Started any other way, the one Exit
@@ -14,6 +14,12 @@
   DX keeps the file's whole path. With no file open, it starts in the
   folder of the file picked last, else in the folder DOS is in, not at
   the list of drives.
+- `DX NAME` takes any name DOS takes, and keeps it whole, with no `.` or
+  `..` in it: `A:PIC.BMP` (drive A's own folder), `..\MAIN.EXE`,
+  `A:..\X`, `\X\Y`. `DX ""` and a name that ends in `\` are folders:
+  DX says it can't open them.
+- Started from DS, DX shows the one Exit (TK's `tk_exec` empties
+  `DOSDEV_BACK` for the programs it runs).
 - In a question, Home and End light the first and the last button; in
   a short list, PgUp and PgDn move a page and the wheel scrolls (TK 0.4).
 - `make dos-test` runs DX in real DOS (DOSBox-X) and checks both exits;

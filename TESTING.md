@@ -21,11 +21,17 @@ You need the file `dx-0.3.ddev` (in `dist/` of this repository).
 
 Do part A first; call these "0.3 step 1" and so on.
 
-1. In DOSDev's menu, start DX on a file from DS (Enter on a `.BMP`), or
-   type `DX E:\BIN\DX.EXE` in the Workbench, then press **F3**.
+1. In the Workbench, type `DX E:\BIN\DX.EXE`, then press **F3**.
    You should see the picker in that file's folder, E:\BIN, not the
    list of drives.
-2. If DOSDev's menu can start DX directly (a project's Inspect), open
+2. Start DS, select a `.BMP` and press **Enter**: DX shows it. Press
+   **F3**.
+   You should see the picker in the folder DS showed. Open the File
+   menu: you should see the one Exit (Alt+X), which goes back to DS.
+3. In the Workbench, `CD E:\BIN`, then type `DX ..\BIN\DX.EXE`, and
+   then `DX E:DX.EXE`.
+   You should see the title "E:\BIN\DX.EXE" both times, with no `..`.
+4. If DOSDev's menu can start DX directly (a project's Inspect), open
    the File menu there: you should see Exit to DOSDev and Exit to DOS.
    Alt+X closes the DOS session and DOSDev's menu is back.
 

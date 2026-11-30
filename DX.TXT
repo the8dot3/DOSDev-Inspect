@@ -16,6 +16,8 @@ Starting DX
 Type DX and a file's name at the DOS prompt: DX PICTURE.BMP. In DOSDev,
 add the package dx-0.3.ddev (Modules > Add a package), then type the
 same in the Workbench. DX.EXE is in E:\BIN, which is on its PATH.
+The name may be any that DOS takes: A:PIC.BMP, ..\MAIN.EXE,
+C:\PROJ\MAIN.EXE. DX shows it whole, as C:\PROJ\MAIN.EXE.
 
 DX alone shows the file picker, in the folder DOS is in, with hidden
 files too. Pick a file and press Enter. Esc leaves the picker with no
@@ -35,7 +37,7 @@ rows, and a DPMI server, CWSDPMI. A mouse is not needed.
 To leave DX, choose File > Exit, or press Alt+X. When DOSDev's menu
 started DX, File has two exits: Exit to DOSDev (Alt+X) closes the DOS
 session, and DOSDev's menu is back; Exit to DOS leaves you at the DOS
-prompt.
+prompt. Started from DS, DX has the one Exit, which goes back to DS.
 
 DX /CHECK FILE starts DX, stops it at once, and writes "DX 0.3 ok" in
 FILE. DOSDev's build uses it to check that DX.EXE runs.

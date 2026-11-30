@@ -42,37 +42,82 @@ static long size_of(FILE *f)
     return n;
 }
 
+/* A path made whole, as DOS writes it, with no . or .. left in it:
+ *   MAIN.EXE, .\MAIN.EXE   in the folder DOS is in: D:\PROJ\MAIN.EXE
+ *   ..\MAIN.EXE            the folder above it
+ *   A:PIC.BMP, A:..\X      on drive A, from that drive's own folder
+ *   \X\Y                   on the drive DOS is on
+ *   X:\..., X:/...         as it is
+ * / is taken as \, and a .. at a drive's top stays there, as DOS does.
+ * So the title says where the file is, and File > Open starts in its
+ * folder however DX was started (DX MAIN.EXE, from DS, from DOSDev). */
+static void whole_path(const char *path, char *out)
+{
+    char joined[2 * TK_PATH], here[TK_PATH], *part, *rest;
+    size_t n;
+    int i;
+    if (isalpha((unsigned char)path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/'))
+        snprintf(joined, sizeof joined, "%s", path);
+    else if (isalpha((unsigned char)path[0]) && path[1] == ':') {
+        tk_drive_dir(path[0], here);   /* A:PIC.BMP: drive A's own folder */
+        snprintf(joined, sizeof joined, "%s\\%s", here, path + 2);
+    } else {
+        tk_cwd(here);                  /* "D:\PROJ" */
+        if (path[0] == '\\' || path[0] == '/')
+            snprintf(joined, sizeof joined, "%c:%s", here[0], path);
+        else
+            snprintf(joined, sizeof joined, "%s\\%s", here, path);
+    }
+    for (i = 0; joined[i]; i++)
+        if (joined[i] == '/')
+            joined[i] = '\\';
+    /* "X:" then each part: . and empty parts go, .. takes the last off */
+    snprintf(out, TK_PATH, "%c:", toupper((unsigned char)joined[0]));
+    n = 2;
+    for (part = joined + 2; part; part = rest) {
+        rest = strchr(part, '\\');
+        if (rest)
+            *rest++ = 0;
+        if (!part[0] || !strcmp(part, "."))
+            continue;
+        if (!strcmp(part, "..")) {
+            while (n > 2 && out[n - 1] != '\\')
+                n--;
+            if (n > 2)
+                n--;
+            out[n] = 0;
+            continue;
+        }
+        if (n + 1 + strlen(part) >= TK_PATH) {   /* too long: as typed, and opening it will say */
+            snprintf(out, TK_PATH, "%s", path);
+            return;
+        }
+        out[n++] = '\\';
+        strcpy(out + n, part);
+        n += strlen(part);
+    }
+    if (n == 2) {                      /* the drive's top: X:\ */
+        out[2] = '\\';
+        out[3] = 0;
+    }
+    if (path[0] && (path[strlen(path) - 1] == '\\' || path[strlen(path) - 1] == '/') && n > 2 && n + 1 < TK_PATH) {
+        out[n++] = '\\';             /* NAME\ is a folder's name, never a file's: kept, so it can't open */
+        out[n] = 0;
+    }
+}
+
 /* Opens path for reading. The new file is opened first, and only when
  * that worked is the old one closed: a name typed wrong leaves the file
  * the user had. */
-/* A path made whole, as DOS writes it: "MAIN.EXE" (in the folder DOS is
- * in) becomes "D:\PROJ\MAIN.EXE", "\X\Y" gets the drive, / becomes \.
- * So File > Open can start in the open file's folder however DX was
- * started (DX MAIN.EXE, from DS, from DOSDev). */
-static void whole_path(const char *path, char *out)
-{
-    char here[TK_PATH];
-    int i;
-    if (isalpha((unsigned char)path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/'))
-        snprintf(out, TK_PATH, "%s", path);
-    else {
-        tk_cwd(here);                  /* "D:\PROJ" */
-        if (path[0] == '\\' || path[0] == '/')
-            snprintf(out, TK_PATH, "%c:%s", here[0], path);
-        else if (tk_join(here, path, out))
-            snprintf(out, TK_PATH, "%s", path);   /* too long to make whole: as it was */
-    }
-    for (i = 0; out[i]; i++)
-        if (out[i] == '/')
-            out[i] = '\\';
-}
-
 int dx_open(const char *path)
 {
     char whole[TK_PATH];
+    TK_Entry e;
     FILE *f;
     long n;
     whole_path(path, whole);
+    if (!tk_stat(whole, &e) && (e.attr & TK_FA_DIR))
+        return -1;                     /* a folder, never a file (DX "", DX ..\\) */
     f = tk_fopen(whole, "rb");
     if (!f)
         return -1;

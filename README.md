@@ -69,6 +69,12 @@ make              # build/DX.EXE
 make test         # the host tests, and the checks of the files
 make package      # build/dx-0.3.ddev, the package for DOSDev
 make dist         # the package into dist/, with SHA256SUMS and ABOUT.md
+make dos-test     # DX.EXE in real DOS, in DOSBox-X: menus, sizes, a
+                  # dialog, both exits (tests/dos/dostest.sh; it needs
+                  # DOSBOX_X and CWSDPMI set, its first lines say what
+                  # else; without them it says nothing was tested)
+make release      # the version checked, the tests, dist/, and the git
+                  # commands to commit and tag it (tools/release.sh)
 make clean        # removes build/
 ```
 
@@ -79,6 +85,14 @@ then runs them on scripted keys. `PICDOS.C`, the only file of DX's that
 knows the PC's video, is left out there: `tests/PICHOST.C` stands in for
 it. `TESTING.md` lists what to check by
 hand in DOS.
+
+`make test` also checks `tk/` against its checksum file, `tk/TK.SHA`
+(`tests/files.sh`). That finds a file in `tk/` changed by mistake; it
+can't find one changed together with its line in `TK.SHA`, since both
+are in this repository, and it says so. `make test
+TK=/path/to/dosdev-toolkit` compares each file in `tk/` with TK's own at
+the commit `SHARED.md` names, and fails when that commit is not there:
+only this proves `tk/` is TK's.
 
 In DOS, with DJGPP (in the DOSDev Workbench), from this folder:
 

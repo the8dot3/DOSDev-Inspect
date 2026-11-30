@@ -3,7 +3,7 @@
 DX is built on TK, the DOSDev Toolkit. TK's files are copied into `tk/`
 unchanged, from one commit of TK's repository (DOSDev-Toolkit):
 
-Commit: `fd985b35d525f38c1efc9e54848e29a4048172f7`
+Commit: `a737a327841ef22ecebf3443f4c4277811382b35`
 
 | File in DX | TK's file | Changed? |
 | --- | --- | --- |
@@ -13,8 +13,10 @@ Commit: `fd985b35d525f38c1efc9e54848e29a4048172f7`
 
 `tk/TK.SHA` holds the SHA-256 of each of these files. `make test` checks
 them (`tests/files.sh`), and checks that `tk/TK.SHA` lists every file in
-`tk/`. With TK's folder given, it also checks that each file is TK's at
-the commit above:
+`tk/`. That finds a file changed by mistake, not one changed together
+with its line in `TK.SHA`. With TK's folder given, it also checks that
+each file is TK's at the commit above, and fails if that commit is not
+there; this is what proves `tk/` is TK's:
 
 ```
 make test TK=/path/to/dosdev-toolkit
