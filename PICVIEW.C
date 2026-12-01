@@ -138,27 +138,43 @@ static void reading(void)
 
 /* The picture into memory, the mode chosen, then the screen: left, drawn
  * after each key, and given back. Every way out frees what it took. */
-void dx_picture(void)
+/* Words in the frame's last ten rows, on the darkest colour, in the
+ * brightest, in the BIOS's 8 x 8 characters: what the keys do. */
+static void caption(unsigned char *frame, int fw, int fh, const char *s, int bg, int fg)
+{
+    unsigned char font[128 * 8];
+    int x, y, i;
+    if (fh < 10 || dx_gfx_font(font) != 0)
+        return;
+    memset(frame + (long)(fh - 10) * fw, bg, (size_t)10 * fw);
+    for (i = 0; s[i] && 4 + 8 * (i + 1) <= fw; i++)
+        for (y = 0; y < 8; y++)
+            for (x = 0; x < 8; x++)
+                if (font[(s[i] & 0x7F) * 8 + y] & (0x80 >> x))
+                    frame[(long)(fh - 9 + y) * fw + 4 + 8 * i + x] = (unsigned char)fg;
+}
+
+int dx_picture(int from_ds)
 {
     DX_PicInfo pi;
     DX_Mode modes[4];
     DX_View v;
     unsigned char pal[768], *pix = NULL, *frame = NULL;
-    int n, m, bg, k = 1;
+    int n, m, bg, k = 1, key, leave = 0;
     if (!dx_is_open() || dx_pic_info(&pi) != 0) {
         cannot(dx_is_open() ? pi.why : "No file is open.");
-        return;
+        return 0;
     }
     n = dx_gfx_modes(modes, 4);
     if (n < 1) {
         cannot("This display has no 256-colour mode DX knows.");
-        return;
+        return 0;
     }
     memset(&v, 0, sizeof v);
     m = dx_pic_choose(modes, n, pi.w, pi.h, &v.scale);
     if (m < 0) {
         cannot("This display has no 256-colour mode DX knows.");
-        return;
+        return 0;
     }
     reading();
     pix = malloc((size_t)(pi.w * pi.h));
@@ -177,12 +193,20 @@ void dx_picture(void)
         do {                           /* drawn first, then again only when the view changes */
             if (k == 1) {
                 dx_pic_frame(&v, pix, bg, frame);
+                if (from_ds)
+                    caption(frame, v.fw, v.fh, "Esc Back    Tab The bytes", bg, dx_pic_light(pal));
                 dx_gfx_show(frame);
             }
-            k = dx_pic_key(&v, tk_key());
+            key = tk_key();
+            if (from_ds && key == TK_TAB)
+                break;                 /* on to the bytes */
+            if (from_ds && (key == TK_ESC || key == TK_ENTER))
+                leave = 1;
+            k = dx_pic_key(&v, key);
         } while (k != 0);
         dx_gfx_leave();
     }
     free(pix);
     free(frame);
+    return leave;
 }

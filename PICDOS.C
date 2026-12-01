@@ -53,6 +53,21 @@ static int bios(int ax, int bx, int cx, unsigned char *answer, int size)
 
 static int word(const unsigned char *p) { return p[0] | p[1] << 8; }
 
+/* INT 10h AX=1130h, BH=03h: where the BIOS keeps its 8 x 8 characters 0
+ * to 127, answered in ES:BP (real mode). */
+int dx_gfx_font(unsigned char font[128 * 8])
+{
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x1130;
+    r.h.bh = 3;
+    __dpmi_int(0x10, &r);
+    if (!r.x.es && !r.x.bp)
+        return -1;
+    dosmemget((unsigned long)r.x.es * 16 + r.x.bp, 128 * 8, font);
+    return 0;
+}
+
 /* A VESA mode DX can draw in: there, a graphics mode, 8 bits a pixel,
  * packed (one byte a pixel), and a window at A000h that can be written.
  * In the BIOS's answer: 0 the attributes, 2 window A's, 4 the window's

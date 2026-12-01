@@ -50,6 +50,17 @@ void dx_gfx_show(const unsigned char *frame)
         memcpy(t_gfx_frame, frame, (size_t)t_gfx_mode.w * t_gfx_mode.h);
 }
 
+/* A stand-in for the BIOS's characters: a space is empty, any other
+ * character a box (all eight rows lit but the last). */
+int dx_gfx_font(unsigned char font[128 * 8])
+{
+    int c;
+    memset(font, 0, 128 * 8);
+    for (c = 33; c < 128; c++)
+        memset(font + c * 8, 0xFE, 7);
+    return 0;
+}
+
 void dx_gfx_leave(void)
 {
     t_gfx_leaves++;

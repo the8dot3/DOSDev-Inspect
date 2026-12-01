@@ -1,5 +1,16 @@
 # What changed in DX
 
+## 0.3.2
+
+2026-12-01. On TK 0.4.2. Fixes from a second round of walk-throughs.
+
+- `DX /SHOW NAME` (DS on a picture): Esc or Enter on the picture ends
+  DX, back to DS; Tab goes on to the bytes. The picture's last line says
+  so ("Esc Back    Tab The bytes", in the BIOS's 8 x 8 characters). F9
+  in DX is as before: no words, Esc back to the bytes.
+- `DX /TEXT NAME` opens the file in the text view; DS's F3 starts DX so
+  on a text file.
+
 ## 0.3.1
 
 2026-11-30. On TK 0.4.1. Fixes from two walk-throughs of DOSDev 0.21.0.

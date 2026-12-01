@@ -98,8 +98,13 @@ void dx_pic_frame(const DX_View *v, const unsigned char *pix, int bg, unsigned c
  * =) and - zoom in and out. Returns 0 for Esc, Enter or Ctrl+C (the
  * end), 1 if the view changed (draw it again), 2 if it did not. */
 int  dx_pic_key(DX_View *v, int k);
-/* View > Picture (F9): shows the open file's picture, and comes back. */
-void dx_picture(void);
+/* View > Picture (F9): shows the open file's picture, and comes back.
+ * With from_ds (DX /SHOW NAME: DS started DX on a picture), the
+ * picture's last rows say "Esc Back  Tab The bytes"; Esc or Enter then
+ * returns 1 (leave DX: back to DS) and Tab 0 (on to the bytes). Without
+ * it, Esc or Enter come back to DX: 0. */
+int  dx_picture(int from_ds);
+int  dx_pic_light(const unsigned char pal[768]);   /* the brightest colour, by red + green + blue */
 
 /* ---- PICDOS.C (tests/PICHOST.C on Linux) ----------------------------------------------- */
 int  dx_gfx_modes(DX_Mode *out, int max);    /* the modes the display has, smallest first */
@@ -108,5 +113,8 @@ int  dx_gfx_modes(DX_Mode *out, int max);    /* the modes the display has, small
 int  dx_gfx_enter(const DX_Mode *m, const unsigned char pal[768]);
 void dx_gfx_show(const unsigned char *frame);   /* the frame (m->w x m->h) to the screen */
 void dx_gfx_leave(void);               /* the text screen back, as TK had it (tk_screen_take) */
+/* The BIOS's 8 x 8 characters 0 to 127 (8 bytes each, a row a byte, the
+ * left dot the high bit), for words drawn on a picture. 0, or -1. */
+int  dx_gfx_font(unsigned char font[128 * 8]);
 
 #endif

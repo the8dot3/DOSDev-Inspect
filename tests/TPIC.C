@@ -509,15 +509,41 @@ static void showing(void)
         show[3] = NULL;
         t_reset();
         t_gfx_reset();
-        t_keys("<Esc><Alt-X>");
+        int r, light = -1, lit = 0, i;
+        t_keys("<Esc>");
         CHECK(dx_main(3, show) == 0 && t_gfx_enters == 1 && t_gfx_leaves == 1 && t_gfx_frame && t_gfx_frame[99 * 320 + 160] == 2,
-              "DX /SHOW SHOW.BMP: the picture at once; Esc goes to its bytes (DX 0.3.1)");
-        CHECK(t_has(TK_ROW_STATUS, "Offset 0 (0)") && t_has(1, "SHOW.BMP"), "...DX's screen after it");
+              "DX /SHOW SHOW.BMP: the picture at once; Esc leaves DX, back to the one who started it (DS) (DX 0.3.2)");
+        for (i = 0, r = 0; i < 256; i++)       /* the brightest colour of the palette */
+            if (t_gfx_pal[3 * i] + t_gfx_pal[3 * i + 1] + t_gfx_pal[3 * i + 2] > r) {
+                r = t_gfx_pal[3 * i] + t_gfx_pal[3 * i + 1] + t_gfx_pal[3 * i + 2];
+                light = i;
+            }
+        for (r = 190; r < 200; r++)
+            for (i = 0; i < 320; i++)
+                lit += t_gfx_frame[r * 320 + i] == light;
+        CHECK(lit > 20, "...the picture's last rows say what the keys do (Esc Back, Tab The bytes)");
+        t_reset();
+        t_gfx_reset();
+        t_keys("\n");
+        CHECK(dx_main(3, show) == 0 && t_gfx_enters == 1, "...Enter leaves DX too");
+        t_reset();
+        t_gfx_reset();
+        t_keys("<Tab><Alt-X>");
+        CHECK(dx_main(3, show) == 0 && t_gfx_leaves == 1 && t_has(TK_ROW_STATUS, "Offset 0 (0)") && t_has(1, "SHOW.BMP"),
+              "...Tab goes on to its bytes, in DX");
         show[1] = "/show";
         t_reset();
         t_gfx_reset();
-        t_keys("<Esc><Alt-X>");
+        t_keys("<Esc>");
         CHECK(dx_main(3, show) == 0 && t_gfx_enters == 1, ".../show in small letters too");
+        t_reset();
+        t_gfx_reset();
+        t_keys("<F9><Esc><Alt-X>");
+        dx_main(2, argv);
+        for (r = 190, lit = 0; r < 200; r++)
+            for (i = 0; i < 320; i++)
+                lit += t_gfx_frame && t_gfx_frame[r * 320 + i] == light;
+        CHECK(lit == 0 && t_has(TK_ROW_STATUS, "Offset 0 (0)"), "F9 in DX: no words on the picture, and Esc back to the bytes, as before");
         t_reset();
         t_gfx_reset();
         t_keys("<Alt-X>");
@@ -529,6 +555,16 @@ static void showing(void)
         t_keys("<Snap><Alt-X>");
         CHECK(dx_main(3, show) == 0 && t_gfx_enters == 0 && !t_snap_has("BMP and PCX") && t_has(1, "NOPIC.TXT"),
               "DX /SHOW on a file that is no picture DX can show: its bytes, no message");
+        show[1] = "/TEXT";
+        t_reset();
+        t_gfx_reset();
+        t_keys("<Alt-X>");
+        CHECK(dx_main(3, show) == 0 && t_gfx_enters == 0 && t_has(24, "F4 Bytes") && t_find("some text") > 0,
+              "DX /TEXT NOPIC.TXT: its text view at once (DS's F3 on a text file) (DX 0.3.2)");
+        show[1] = "-text";
+        t_reset();
+        t_keys("<Alt-X>");
+        CHECK(dx_main(3, show) == 0 && t_has(24, "F4 Bytes"), "...-text, in small letters, too");
     }
 
     t_reset();

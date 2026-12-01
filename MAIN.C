@@ -275,7 +275,7 @@ static void command(int cmd)
     case CMD_EXIT: tk_quit(); break;
     case CMD_FIELDS: toggle_fields(); break;
     case CMD_VIEW: switch_view(); break;
-    case CMD_PICTURE: dx_picture(); break;
+    case CMD_PICTURE: dx_picture(0); break;
     case CMD_SIZE:
         size_chosen(tk_pick_size());
         break;
@@ -337,28 +337,32 @@ static int key(int k)
 /* DX /CHECK FILE starts and stops, and writes "DX 0.3.1 ok" in FILE: a
  * build's check that the program runs (TK's tk_check). Else:
  * DX NAME opens NAME; DX /SHOW NAME also shows it as a picture first, if
- * it is one DX can show (DS starts DX so on a picture); DX alone asks
- * for a file with the picker. A file
+ * it is one DX can show (DS starts DX so on a picture: Esc or Enter there
+ * end DX, back to DS; Tab goes on to the bytes); DX /TEXT NAME opens it in
+ * the text view (DS's F3 on a text file); DX alone asks for a file with
+ * the picker. A file
  * named on the command line that can't be opened ends DX before it takes
  * the screen, so the message stays readable at the DOS prompt. The file
  * is closed on the way out (and C's exit closes it on any other). */
 int main(int argc, char **argv)
 {
     static const TK_App app = { menus, key_row, draw, command, key };
-    int st = tk_check(argc, argv, "DX " DX_VERSION), show = 0;
+    int st = tk_check(argc, argv, "DX " DX_VERSION), show = 0, text_view = 0;
     const char *self = argv[0];        /* DX's own path, for DX.CFG beside it (kept: /SHOW shifts argv) */
     DX_PicInfo pi;
     if (st >= 0)                       /* DX /CHECK FILE: started, stopped, said so in FILE */
         return st;
     text_mode = fields_shown = in_panel = 0;
     dx_find_forget();
-    if (argc == 3 && (argv[1][0] == '/' || argv[1][0] == '-') && tk_eq_nocase(argv[1] + 1, "SHOW")) {
-        show = 1;                      /* DX /SHOW NAME: a picture shown first (DS does this) */
+    if (argc == 3 && (argv[1][0] == '/' || argv[1][0] == '-')
+        && (tk_eq_nocase(argv[1] + 1, "SHOW") || tk_eq_nocase(argv[1] + 1, "TEXT"))) {
+        show = tk_eq_nocase(argv[1] + 1, "SHOW");   /* DX /SHOW NAME: a picture shown first (DS does this) */
+        text_view = !show;                          /* DX /TEXT NAME: the text view first */
         argv++;
         argc--;
     }
     if (argc > 2) {
-        fputs("DX opens one file: DX NAME, DX /SHOW NAME (a picture shown first), or DX alone to pick one.\n", stderr);
+        fputs("DX opens one file: DX NAME, DX /SHOW NAME (a picture first), DX /TEXT NAME (its text), or DX alone to pick one.\n", stderr);
         return 1;
     }
     if (argc == 2 && dx_open(argv[1]) != 0) {
@@ -374,9 +378,10 @@ int main(int argc, char **argv)
     dx_options_load(self);
     if (argc < 2)
         open_file();
-    if (show && dx_pic_info(&pi) == 0)
-        dx_picture();                  /* Esc there: the bytes, as after F9 */
-    tk_run();
+    if (text_view && dx_is_open())
+        switch_view();                 /* DX /TEXT NAME: the text view (DS's F3 on a text file) */
+    if (!(show && dx_pic_info(&pi) == 0 && dx_picture(1)))
+        tk_run();                      /* (Esc or Enter on the picture: back to DS at once; Tab: the bytes) */
     tk_done();
     dx_close();
     return tk_exit_code();             /* 100: back to DOSDev's menu (it started DX); 0: DOS */

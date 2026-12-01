@@ -119,6 +119,19 @@ const unsigned char dx_pic_grey[256] = {
 };
 
 /* The darkest colour: the smallest red + green + blue. */
+int dx_pic_light(const unsigned char pal[768])
+{
+    int i, best = 0, high = -1;
+    for (i = 0; i < 256; i++) {
+        int sum = pal[3 * i] + pal[3 * i + 1] + pal[3 * i + 2];
+        if (sum > high) {
+            high = sum;
+            best = i;
+        }
+    }
+    return best;
+}
+
 int dx_pic_dark(const unsigned char pal[768])
 {
     int i, best = 0, low = 3 * 255 + 1;
