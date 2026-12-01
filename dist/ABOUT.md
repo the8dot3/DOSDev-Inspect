@@ -1,7 +1,7 @@
 # DX 0.3.2, built
 
 These are the built files of DX 0.3.2, made by `make dist` from this
-repository: the source as of commit ea81e75.
+repository: the source as of commit a9f49fe.
 
 - `dx-0.3.2.ddev`: the package for DOSDev. In DOSDev: Modules > Add a
   package, pick this file, then type `DX NAME` in the Workbench.
