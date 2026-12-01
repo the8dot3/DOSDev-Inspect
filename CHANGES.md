@@ -1,5 +1,13 @@
 # What changed in DX
 
+## 0.3.3
+
+2026-12-01. On TK 0.4.3.
+
+- Scrolling with the wheel is smooth, in the text view above all: a
+  quick turn of several steps draws the screen once, not once a step
+  (TK's fix). It was sluggish, most of all from DS's F3 on a text file.
+
 ## 0.3.2
 
 2026-12-01. On TK 0.4.2. Fixes from a second round of walk-throughs.

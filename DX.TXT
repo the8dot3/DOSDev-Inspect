@@ -1,7 +1,7 @@
 DX, the DOSDev file inspector
 =============================
 
-Version 0.3.2. DX shows the bytes of a file: in hex beside their
+Version 0.3.3. DX shows the bytes of a file: in hex beside their
 characters, or as lines of text. For the kinds of file it knows, it
 lists the fields of the file's header, colours them in the bytes, and
 names the field the cursor is on. It shows BMP and PCX pictures. DX
@@ -14,7 +14,7 @@ Starting DX
 -----------
 
 Type DX and a file's name at the DOS prompt: DX PICTURE.BMP. In DOSDev,
-add the package dx-0.3.2.ddev (Modules > Add a package), then type the
+add the package dx-0.3.3.ddev (Modules > Add a package), then type the
 same in the Workbench. DX.EXE is in E:\BIN, which is on its PATH.
 The name may be any that DOS takes: A:PIC.BMP, ..\MAIN.EXE,
 C:\PROJ\MAIN.EXE. DX shows it whole, as C:\PROJ\MAIN.EXE.
@@ -52,7 +52,7 @@ opens NAME in the text view (F4 goes to the bytes); DS's F3 starts DX
 so on a text file. Typed by hand, DX NAME starts with the bytes, as
 always; F9 shows the picture, and Esc comes back to the bytes.
 
-DX /CHECK FILE starts DX, stops it at once, and writes "DX 0.3.2 ok" in
+DX /CHECK FILE starts DX, stops it at once, and writes "DX 0.3.3 ok" in
 FILE. DOSDev's build uses it to check that DX.EXE runs.
 
 The screen
