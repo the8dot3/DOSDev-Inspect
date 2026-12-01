@@ -6,7 +6,9 @@
 
 - `DX /SHOW NAME` (DS on a picture): Esc or Enter on the picture ends
   DX, back to DS; Tab goes on to the bytes. The picture's last line says
-  so ("Esc Back    Tab The bytes", in the BIOS's 8 x 8 characters). F9
+  so ("Esc Back    Tab The bytes", in the BIOS's 8 x 8 characters),
+  below the picture, or over its last rows when it fills the screen's
+  height: then any other key hides the words and the next shows them. F9
   in DX is as before: no words, Esc back to the bytes.
 - `DX /TEXT NAME` opens the file in the text view; DS's F3 starts DX so
   on a text file.

@@ -139,7 +139,10 @@ static void reading(void)
 /* The picture into memory, the mode chosen, then the screen: left, drawn
  * after each key, and given back. Every way out frees what it took. */
 /* Words in the frame's last ten rows, on the darkest colour, in the
- * brightest, in the BIOS's 8 x 8 characters: what the keys do. */
+ * brightest, in the BIOS's 8 x 8 characters: what the keys do. Below the
+ * picture when it leaves room; over its last rows when it doesn't, and
+ * then any key but Esc, Enter and Tab hides them, and the next shows
+ * them again. */
 static void caption(unsigned char *frame, int fw, int fh, const char *s, int bg, int fg)
 {
     unsigned char font[128 * 8];
@@ -154,13 +157,20 @@ static void caption(unsigned char *frame, int fw, int fh, const char *s, int bg,
                     frame[(long)(fh - 9 + y) * fw + 4 + 8 * i + x] = (unsigned char)fg;
 }
 
+/* Are the frame's last ten rows below the picture (background only)? */
+static int room_below(const DX_View *v)
+{
+    long my = margin(v->h, v->scale, v->fh), rows = (v->h - v->oy + v->scale - 1) / v->scale;
+    return v->fh - my - rows >= 10;
+}
+
 int dx_picture(int from_ds)
 {
     DX_PicInfo pi;
     DX_Mode modes[4];
     DX_View v;
     unsigned char pal[768], *pix = NULL, *frame = NULL;
-    int n, m, bg, k = 1, key, leave = 0;
+    int n, m, bg, k = 1, key, leave = 0, words = 1;
     if (!dx_is_open() || dx_pic_info(&pi) != 0) {
         cannot(dx_is_open() ? pi.why : "No file is open.");
         return 0;
@@ -193,7 +203,7 @@ int dx_picture(int from_ds)
         do {                           /* drawn first, then again only when the view changes */
             if (k == 1) {
                 dx_pic_frame(&v, pix, bg, frame);
-                if (from_ds)
+                if (from_ds && (words || room_below(&v)))
                     caption(frame, v.fw, v.fh, "Esc Back    Tab The bytes", bg, dx_pic_light(pal));
                 dx_gfx_show(frame);
             }
@@ -203,6 +213,10 @@ int dx_picture(int from_ds)
             if (from_ds && (key == TK_ESC || key == TK_ENTER))
                 leave = 1;
             k = dx_pic_key(&v, key);
+            if (from_ds && k && !room_below(&v)) {
+                words = !words;        /* over the picture: any other key hides the words, the next shows them */
+                k = 1;
+            }
         } while (k != 0);
         dx_gfx_leave();
     }

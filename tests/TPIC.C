@@ -544,6 +544,47 @@ static void showing(void)
             for (i = 0; i < 320; i++)
                 lit += t_gfx_frame && t_gfx_frame[r * 320 + i] == light;
         CHECK(lit == 0 && t_has(TK_ROW_STATUS, "Offset 0 (0)"), "F9 in DX: no words on the picture, and Esc back to the bytes, as before");
+
+        /* a picture as tall as the screen (8 x 200 in 320 x 200): no rows free
+         * below it, so the words are over it; any other key hides them */
+        {
+            char *tall[4];
+            long y;
+            int light2 = 3;                    /* bmp_pal(4): colour 3 is the brightest */
+            bmp_head(8, 200, 8, 0, 4);
+            bmp_pal(4);
+            for (y = 0; y < 200 * 8; y++)
+                u8(2);
+            tall[0] = "DX";
+            tall[1] = "/SHOW";
+            tall[2] = (char *)t_make("TALL.BMP", f, n);
+            tall[3] = NULL;
+            t_reset();
+            t_gfx_reset();
+            t_keys("<Esc>");
+            dx_main(3, tall);
+            for (r = 190, lit = 0; r < 200; r++)
+                for (i = 0; i < 320; i++)
+                    lit += t_gfx_frame && t_gfx_frame[r * 320 + i] == light2;
+            CHECK(t_gfx_mode.h == 200 && lit > 20, "a picture as tall as the screen: the words are shown at first, over its last rows");
+            t_reset();
+            t_gfx_reset();
+            t_keys("x<Esc>");
+            dx_main(3, tall);
+            for (r = 190, lit = 0; r < 200; r++)
+                for (i = 0; i < 320; i++)
+                    lit += t_gfx_frame && t_gfx_frame[r * 320 + i] == light2;
+            CHECK(lit == 0 && t_gfx_frame && t_gfx_frame[195 * 320 + 160] == 2,
+                  "...any other key hides them: the picture's own last rows (DX 0.3.2 review)");
+            t_reset();
+            t_gfx_reset();
+            t_keys("xx<Esc>");
+            dx_main(3, tall);
+            for (r = 190, lit = 0; r < 200; r++)
+                for (i = 0; i < 320; i++)
+                    lit += t_gfx_frame && t_gfx_frame[r * 320 + i] == light2;
+            CHECK(lit > 20, "...and the next such key shows them again");
+        }
         t_reset();
         t_gfx_reset();
         t_keys("<Alt-X>");

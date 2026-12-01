@@ -45,7 +45,9 @@ back to DOSDev."
 DX /SHOW NAME shows NAME as a picture first, when it is a BMP or PCX
 DX can show. The picture's last line says what the keys do: Esc (or
 Enter) ends DX, back to where it was started from (DS), and Tab goes on
-to the file's bytes in DX. DS starts DX so on a picture. DX /TEXT NAME
+to the file's bytes in DX. When the picture fills the screen's height,
+those words cover its last rows: any other key hides them, and the next
+one shows them again. DS starts DX so on a picture. DX /TEXT NAME
 opens NAME in the text view (F4 goes to the bytes); DS's F3 starts DX
 so on a text file. Typed by hand, DX NAME starts with the bytes, as
 always; F9 shows the picture, and Esc comes back to the bytes.
