@@ -1,5 +1,13 @@
 # What changed in DX
 
+## 0.4.0
+
+2026-12-13. On TK 0.4.3.
+
+- DX knows DOSDev Paint's sprite file (.SPR): its fields are the rows of
+  the picture and the palette numbers in them, and its check sum, which
+  DX works out again and compares.
+
 ## 0.3.3
 
 2026-12-01. On TK 0.4.3.
