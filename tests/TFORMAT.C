@@ -134,6 +134,32 @@ static void mz(void)
     CHECK(!strcmp(value("COFF time"), "0 (not given)"), "...a COFF time of 0: not given, as DJGPP leaves it");
 }
 
+static void sprite(void)
+{
+    int i;
+    unsigned a = 0, b = 0;
+    start();
+    str("DPSP"); u8(1); u8(16); u8(16); u8(0);
+    for (i = 0; i < 256; i++) u8(i % 16);
+    for (i = 0; i < 264; i++) { a = (a + f[i]) % 255; b = (b + a) % 255; }
+    u8(a); u8(b);
+    load("ART.BIN", n);
+    CHECK(!strcmp(kind(), "Paint sprite") && sane() && strstr(value("Checksum"), "matches"),
+          "Paint: signature, layout and checksum independent of extension");
+    CHECK(!strcmp(value("Row 15"), ".123456789ABCDEF") && dx_field_at(263) == dx_field_at(248),
+          "Paint: transparent and coloured pixels in the final row");
+    CHECK(!every_cut("ART.SPR"), "Paint: every shorter file stays in bounds");
+    f[8] = 255;
+    load("ART.SPR", n);
+    CHECK(value("Row 00")[0] == '?' && strstr(value("Checksum"), "matches"), "Paint: 0 and 255 have the same Fletcher sum, still flag the bad ink");
+    f[8] = 16;
+    load("ART.SPR", n);
+    CHECK(value("Row 00")[0] == '?' && strstr(value("Checksum"), "mismatch"), "Paint: damaged ink and checksum");
+    f[4] = 2;
+    load("ART.SPR", n);
+    CHECK(!value("Row 00")[0] && sane(), "Paint: never decode later versions as v1");
+}
+
 static void bmp(void)
 {
     start();
@@ -406,7 +432,7 @@ static int rnd(int n)
 
 static const DX_Format *const kinds[] = {
     &dx_fmt_mz, &dx_fmt_bmp, &dx_fmt_pcx, &dx_fmt_gif, &dx_fmt_png, &dx_fmt_wav,
-    &dx_fmt_zip, &dx_fmt_gzip, &dx_fmt_tar, &dx_fmt_text
+    &dx_fmt_zip, &dx_fmt_gzip, &dx_fmt_tar, &dx_fmt_sprite, &dx_fmt_text
 };
 
 /* A file that starts as kind k would, with random bytes after its mark:
@@ -427,24 +453,25 @@ static void random_file(int k)
     case 5: put(0, "RIFF"); put(8, "WAVE"); if (rnd(2)) put(12, "fmt "); break;
     case 6: put(0, "PK\003\004"); break;
     case 7: f[0] = 0x1F; f[1] = 0x8B; break;
+    case 9: put(0, "DPSP"); f[4] = 1; break;
     case 8: put(257, "ustar"); break;
     default: for (i = 0; i < (long)sizeof f; i++) f[i] = (unsigned char)(32 + rnd(95)); break;
     }
 }
 
-/* 2000 random files, 200 of each kind. Each is found as whatever kind it
+/* 2200 random files, 200 of each kind. Each is found as whatever kind it
  * looks like, and every kind's fields function is also run on it, kind
  * or not: none may give a field that is not sane. */
 static void fuzz(void)
 {
     int iter, k, bad_found = 0, bad_any = 0;
     seed = 12345;
-    for (iter = 0; iter < 2000; iter++) {
-        random_file(iter % 10);
+    for (iter = 0; iter < 2200; iter++) {
+        random_file(iter % 11);
         load("FUZZ.BIN", n);
         if (!sane())
             bad_found++;
-        for (k = 0; k < 10; k++) {
+        for (k = 0; k < 11; k++) {
             static DX_Fields fs;
             memset(&fs, 0, sizeof fs);
             kinds[k]->fields(&fs);
@@ -455,7 +482,7 @@ static void fuzz(void)
             }
         }
     }
-    CHECK(bad_found == 0, "2000 random headers of every kind: all sane");
+    CHECK(bad_found == 0, "2200 random headers of every kind: all sane");
     CHECK(bad_any == 0, "...and every kind's fields on every one of them, kind or not: all sane");
 }
 
@@ -464,6 +491,7 @@ void test_formats(void)
     puts("FORMAT.C and the formats");
     helpers();
     mz();
+    sprite();
     bmp();
     pcx();
     gif();

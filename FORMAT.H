@@ -34,7 +34,7 @@ typedef struct {
 
 /* The kinds, in the order the table tries them. */
 extern const DX_Format dx_fmt_mz;      /* FMTEXE.C */
-extern const DX_Format dx_fmt_bmp, dx_fmt_pcx, dx_fmt_gif, dx_fmt_png;   /* FMTPIC.C */
+extern const DX_Format dx_fmt_sprite, dx_fmt_bmp, dx_fmt_pcx, dx_fmt_gif, dx_fmt_png;   /* FMTPIC.C */
 extern const DX_Format dx_fmt_zip, dx_fmt_gzip, dx_fmt_tar;             /* FMTARC.C */
 extern const DX_Format dx_fmt_wav, dx_fmt_text;                          /* FMTMISC.C */
 

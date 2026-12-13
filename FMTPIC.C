@@ -1,4 +1,4 @@
-/* DX - pictures: BMP, PCX, GIF and PNG.
+/* DX - pictures: DOSDev Paint, BMP, PCX, GIF and PNG.
  *
  * Each starts with a mark (BM, the byte 0A, GIF, or 89 P N G) and a
  * header of numbers at fixed places. BMP, PCX and GIF keep their numbers
@@ -7,6 +7,59 @@
 #include <stdio.h>
 #include "DX.H"
 #include "FORMAT.H"
+
+/* DOSDev Paint v1. A row is also a readable picture: a dot leaves
+ * the background alone, 1 to F are the fifteen visible inks. */
+static int sprite_match(void)
+{
+    return dx_is(0, "DPSP") && dx_has(0, 5);
+}
+
+static void sprite_fields(DX_Fields *fs)
+{
+    unsigned a = 0, b = 0;
+    int i, row, invalid = 0;
+    dx_add(fs, 0, 4, "Signature", "DPSP");
+    dx_add(fs, 4, 1, "Version", "%d", dx_byte(4));
+    if (dx_byte(4) != 1) {
+        snprintf(fs->note, sizeof fs->note, "DX knows sprite version 1 only.");
+        return;
+    }
+    dx_add(fs, 5, 1, "Width", "%d", dx_byte(5));
+    dx_add(fs, 6, 1, "Height", "%d", dx_byte(6));
+    dx_add(fs, 7, 1, "Transparent", "%d", dx_byte(7));
+    if (dx_size() != 266 || dx_byte(5) != 16 || dx_byte(6) != 16 || dx_byte(7) != 0) {
+        snprintf(fs->note, sizeof fs->note, "Version 1 needs 266 bytes, 16 by 16 pixels and transparent ink 0.");
+        return;
+    }
+    for (row = 0; row < 16; row++) {
+        char label[16], pixels[17];
+        long offset = 8 + row * 16;
+        for (i = 0; i < 16; i++) {
+            int ink = dx_byte(offset + i);
+            if (ink < 0 || ink > 15) {
+                pixels[i] = '?';
+                invalid = 1;
+            } else
+                pixels[i] = ".123456789ABCDEF"[ink];
+        }
+        pixels[16] = 0;
+        snprintf(label, sizeof label, "Row %02d", row);
+        dx_add(fs, offset, 16, label, "%s", pixels);
+    }
+    for (i = 0; i < 264; i++) {
+        a = (a + dx_byte(i)) % 255;
+        b = (b + a) % 255;
+    }
+    dx_add(fs, 264, 2, "Checksum", "%04X (%s)", (unsigned)dx_u16(264),
+           dx_u16(264) == a + 256 * b ? "matches" : "mismatch");
+    snprintf(fs->note, sizeof fs->note, "%s", invalid ? "A ? marks an invalid ink." :
+             "Each row is 16 pixels. A dot is transparent. Inks 10 to 15 are A to F.");
+}
+
+const DX_Format dx_fmt_sprite = {
+    "Paint sprite", "DPSP marks a DOSDev Paint sprite.", sprite_match, sprite_fields
+};
 
 /* ---- BMP ------------------------------------------------------------------------------ */
 

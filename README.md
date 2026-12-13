@@ -1,7 +1,7 @@
 # DX, the DOSDev file inspector
 
 This is DX 0.3.3. DX is a file inspector for DOS. It shows the bytes of
-any file: in hex beside their characters, or as lines of text. For ten
+any file: in hex beside their characters, or as lines of text. For eleven
 kinds of file it also lists the fields of the file's header, colours
 them in the bytes, and names the field the cursor is on. It shows BMP
 and PCX pictures in a graphics mode. It opens files for reading only,
@@ -21,7 +21,7 @@ time, in the order that makes each one easy to read.
   decimal, and the 16-bit and 32-bit numbers that start there.
 - The text view (F4): the file as lines, scrolled up, down and sideways.
 - The fields panel (F2): the header's fields, for DOS programs (with a
-  DJGPP program's COFF header), BMP, PCX, GIF and PNG pictures, WAV
+  DJGPP program's COFF header), Paint sprites, BMP, PCX, GIF and PNG pictures, WAV
   sounds, ZIP, gzip and tar archives. Text has no fields; About the file
   counts its lines.
 - Go to (F5) an offset in hex, in decimal, or a step from the cursor.

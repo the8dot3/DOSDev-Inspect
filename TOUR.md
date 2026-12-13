@@ -584,7 +584,7 @@ and says what is wrong in a sentence, as `GOTO.C` does.
 
 ## 8. FORMAT.H and FORMAT.C: a table of formats
 
-**The problem.** DX knows ten kinds of file, and each needs its own code
+**The problem.** DX knows eleven kinds of file, and each needs its own code
 to recognise it and to list its fields. The rest of DX should not care
 which kinds there are.
 
@@ -613,7 +613,8 @@ it through the struct.
 
 ```c
 static const DX_Format *const table[] = {
-    &dx_fmt_mz, &dx_fmt_bmp, &dx_fmt_pcx, &dx_fmt_gif, &dx_fmt_png, &dx_fmt_wav,
+    &dx_fmt_mz, &dx_fmt_sprite, &dx_fmt_bmp, &dx_fmt_pcx,
+    &dx_fmt_gif, &dx_fmt_png, &dx_fmt_wav,
     &dx_fmt_zip, &dx_fmt_gzip, &dx_fmt_tar, &dx_fmt_text, NULL
 };
 ```

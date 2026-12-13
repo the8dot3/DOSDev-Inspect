@@ -19,7 +19,8 @@
 /* The table, in the order the kinds are tried. Text is last: many
  * files of other kinds start with a few letters too. */
 static const DX_Format *const table[] = {
-    &dx_fmt_mz, &dx_fmt_bmp, &dx_fmt_pcx, &dx_fmt_gif, &dx_fmt_png, &dx_fmt_wav,
+    &dx_fmt_mz, &dx_fmt_sprite, &dx_fmt_bmp, &dx_fmt_pcx,
+    &dx_fmt_gif, &dx_fmt_png, &dx_fmt_wav,
     &dx_fmt_zip, &dx_fmt_gzip, &dx_fmt_tar, &dx_fmt_text, NULL
 };
 
