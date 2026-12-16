@@ -11,11 +11,12 @@
 #include "DX.H"
 #include "FORMAT.H"
 #include "PICTURE.H"
+#include "DLTK.H"
 #include "MANUAL.H"                  /* DX.TXT as C strings: MANUAL */
 
 /* The commands: what the menus' items do. Any numbers above 0. */
 enum { CMD_OPEN = 1, CMD_ABOUT_FILE, CMD_EXIT, CMD_FIELDS, CMD_VIEW, CMD_PICTURE, CMD_SIZE, CMD_GOTO, CMD_FIND, CMD_AGAIN,
-       CMD_MANUAL, CMD_ABOUT };
+       CMD_MANUAL, CMD_LEARNER, CMD_ABOUT };
 
 static int ticked(int cmd);
 
@@ -44,6 +45,7 @@ static const TK_Item search_menu[] = {
 };
 static const TK_Item help_menu[] = {
     { "~M~anual", "F1", TK_F1, CMD_MANUAL },
+    { "The ~L~earner", "Alt+L", TK_ALT | 'L', CMD_LEARNER },
     { "~A~bout DX", "", 0, CMD_ABOUT },
     TK_MENU_END
 };
@@ -283,6 +285,9 @@ static void command(int cmd)
     case CMD_FIND: find(0); break;
     case CMD_AGAIN: find(1); break;
     case CMD_MANUAL: tk_manual(MANUAL, NULL); break;
+    /* The Learner (DL): the lesson of the project DX was started in,
+     * its README and notes, and DOSDev's shelf. */
+    case CMD_LEARNER: dl_tk_learner("."); break;
     case CMD_ABOUT:
         tk_message("About DX", "DX " DX_VERSION ", the DOSDev file inspector. It shows the bytes of a file, "
                    "and never changes them. Free software: GPL version 2 or later.");

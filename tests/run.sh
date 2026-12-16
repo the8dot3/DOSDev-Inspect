@@ -10,13 +10,13 @@ set -e
 T="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$T/.." && pwd)"; W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 SAN="-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined"
-INC="-I$R -I$R/tk -I$R/tk/host"
+INC="-I$R -I$R/tk -I$R/tk/host -I$R/dl"
 # DX's own files are the ones FILES.RSP lists (the list BUILD.BAT and the
 # Makefile use), but TK's.
 DX=""
 for f in $(tr -d '\r' < "$R/FILES.RSP"); do
     case "$f" in
-    tk/*|PICDOS.C) ;;                  # PICDOS.C knows DOS: tests/PICHOST.C stands in for it
+    tk/*|dl/*|PICDOS.C) ;;                  # PICDOS.C knows DOS: tests/PICHOST.C stands in for it
     *) DX="$DX $R/$f" ;;
     esac
 done
@@ -25,7 +25,7 @@ mkdir "$W/tk" "$W/dx" "$W/t"
 # use, as C allows; -Wextra would say so for each.
 (cd "$W/tk" && gcc -x c -std=gnu99 $SAN -Wall -Wextra -Wno-missing-field-initializers $INC -c \
     "$R/tk/TKSCREEN.C" "$R/tk/TKMAIN.C" "$R/tk/TKMENU.C" "$R/tk/TKDIALOG.C" "$R/tk/TKFILES.C" \
-    "$R/tk/TKINI.C" "$R/tk/host/TKHOST.C")
+    "$R/tk/TKINI.C" "$R/tk/host/TKHOST.C" "$R/dl/DL.C" "$R/dl/DLTK.C")
 # DX: plain C99, every warning on. main is renamed dx_main, for the tests,
 # and DX_TEST adds dx_pretend (FILE.C).
 (cd "$W/dx" && gcc -x c -std=c99 -pedantic $SAN -Wall -Wextra -Wno-missing-field-initializers $INC \

@@ -1,6 +1,6 @@
 # DX, the DOSDev file inspector
 
-This is DX 0.4.0. DX is a file inspector for DOS. It shows the bytes of
+This is DX 0.5.0. DX is a file inspector for DOS. It shows the bytes of
 any file: in hex beside their characters, or as lines of text. For eleven
 kinds of file it also lists the fields of the file's header, colours
 them in the bytes, and names the field the cursor is on. It shows BMP
@@ -56,6 +56,7 @@ time, in the order that makes each one easy to read.
 | `MAIN.C` | A TK program: menus, commands, the key row, the command line |
 | `MANUAL.H` | `DX.TXT` as C strings, made by `make` |
 | `tk/` | TK's files, copied in unchanged (`SHARED.md`) |
+| `dl/` | DL, the DOSDev Learner: the Learner (Alt+L). Copied in unchanged (`SHARED.md`) |
 | `tests/` | The host tests, and the checks of the files and the package |
 | `FILES.RSP` | The list of source files, for GCC in `BUILD.BAT` and for the Makefile |
 
@@ -67,7 +68,7 @@ On Linux, with DJGPP's cross compiler (`i586-pc-msdosdjgpp-gcc`) on the
 ```
 make              # build/DX.EXE
 make test         # the host tests, and the checks of the files
-make package      # build/dx-0.4.0.ddev, the package for DOSDev
+make package      # build/dx-0.5.0.ddev, the package for DOSDev
 make dist         # the package into dist/, with SHA256SUMS and ABOUT.md
 make dos-test     # DX.EXE in real DOS, in DOSBox-X: menus, sizes, a
                   # dialog, both exits (tests/dos/dostest.sh; it needs
@@ -107,7 +108,7 @@ not as `*.C`, so the build works when long file names are on.
 
 ## The package
 
-`make package` makes `build/dx-0.4.0.ddev`, laid out as DS's package is: a
+`make package` makes `build/dx-0.5.0.ddev`, laid out as DS's package is: a
 module `dx` that puts `DX.EXE` in `E:\BIN`, the manual and licence in
 Docs, and the source in Docs > sources. `tests/package.sh` checks it.
 `dist/` holds a built copy; in DOSDev, add it with Modules > Add a

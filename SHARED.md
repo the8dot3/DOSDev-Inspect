@@ -1,4 +1,4 @@
-# What DX shares with TK
+# What DX shares with TK and DL
 
 DX is built on TK, the DOSDev Toolkit. TK's files are copied into `tk/`
 unchanged, from one commit of TK's repository (DOSDev-Toolkit):
@@ -35,3 +35,21 @@ that are not committed, the line above says so.
 
 Where TK lacked something DX needed, DX works around it in its own files;
 `docs/REPORT-0.1.md` lists those places.
+
+## DL
+
+DL, the DOSDev Learner (Alt+L), is copied into `dl/` unchanged, from
+one commit of its repository (DOSDev-Learner):
+
+DL's commit: `f3e24ce2563207f6fa5361b35b815eea1c4a5037`
+
+| File in DX | DL's file | Changed? |
+| --- | --- | --- |
+| `dl/DL.H`, `dl/DL.C` | `DL.H`, `DL.C` | No. Byte for byte the same. |
+| `dl/DLTK.H`, `dl/DLTK.C` | `tk/DLTK.H`, `tk/DLTK.C` | No. Byte for byte the same. |
+| `dl/DLLICENS.TXT` | `LICENSE` | The same words, under a name DOS can hold. |
+
+`DL.C` reads documents and holds the Learner's behaviour; `DLTK.C`
+draws it as a window with TK's calls. A fix to DL belongs in DL's
+repository, never in `dl/`: copy the four files in again afterwards and
+put the new commit on the line above.

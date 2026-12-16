@@ -1,5 +1,16 @@
 # What changed in DX
 
+## 0.5.0
+
+2026-12-16. On TK 0.4.3 and DL 0.3.0. The Learner comes to DX.
+
+- Alt+L (Help > The Learner) opens the Learner over DX: the lesson of
+  the project DX was started in, a step at a time, or its list, with
+  the folder's README and notes and, in DOSDev, every tutorial, guide
+  and manual. The same keys as in DE and DS, and the same places.
+- DL, the DOSDev Learner, is in `dl/` (DL.C, DLTK.C and their headers),
+  unchanged from its own repository, as TK is in `tk/`.
+
 ## 0.4.0
 
 2026-12-13. On TK 0.4.3.

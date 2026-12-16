@@ -34,23 +34,23 @@ OUT    = build
 TK     =
 SRC   := $(shell tr -d '\r' < FILES.RSP)
 STRIP  = i586-pc-msdosdjgpp-strip
-HDR    = DX.H FORMAT.H PICTURE.H tk/TK.H
+HDR    = DX.H FORMAT.H PICTURE.H tk/TK.H dl/DL.H dl/DLTK.H
 # The version is DX.H's; the package's files carry DX.LSM's date.
 VERSION := $(shell sed -n 's/^.define DX_VERSION "\(.*\)"/\1/p' DX.H)
 DATE    := $(shell tr -d '\r' < DX.LSM | awk '$$1 == "Entered-date:" { print $$2; exit }')
 DDEV    = $(OUT)/dx-$(VERSION).ddev
 # What goes in the package as DX's source: enough to build it, test it,
 # and read it with TOUR.md.
-PKGSRC  = $(filter-out tk/%,$(SRC)) DX.H FORMAT.H PICTURE.H MANUAL.H FILES.RSP tk tests Makefile BUILD.BAT DX.LSM DX.TXT project.ini \
+PKGSRC  = $(filter-out tk/% dl/%,$(SRC)) DX.H FORMAT.H PICTURE.H MANUAL.H FILES.RSP tk dl tests Makefile BUILD.BAT DX.LSM DX.TXT project.ini \
           README.md CHANGES.md SHARED.md TESTING.md TOUR.md LICENSE
-PKGDEPS = $(filter-out tk tests,$(PKGSRC)) $(wildcard tk/* tk/host/* tests/*)
+PKGDEPS = $(filter-out tk dl tests,$(PKGSRC)) $(wildcard tk/* tk/host/* dl/* tests/*)
 
 all: $(OUT)/DX.EXE
 
 $(OUT)/DX.EXE: $(SRC) $(HDR) $(OUT)/MANUAL.H FILES.RSP
 > mkdir -p $(OUT)
 > cmp -s $(OUT)/MANUAL.H MANUAL.H || cp $(OUT)/MANUAL.H MANUAL.H
-> $(CC) $(CFLAGS) -Itk -o $@ -x c $(SRC)
+> $(CC) $(CFLAGS) -Itk -Idl -o $@ -x c $(SRC)
 
 # The manual inside DX (F1) is DX.TXT, as C strings, as DS does it.
 # MANUAL.H is kept in the repository, so BUILD.BAT, in DOS, has it too.

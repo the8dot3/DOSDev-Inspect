@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "TESTS.H"
+#include "DLTK.H"
 
 /* DX started as "DX path" (or "DX" alone when path is NULL), on the
  * script given, then Alt+X to leave. Returns its exit status. */
@@ -367,7 +368,24 @@ static void help(void)
     CHECK(t_snap_has("The bytes view") && t_snap_has("Ctrl+Home, Ctrl+End"), "...Enter on a topic shows it");
     t_reset();
     run(p, "<Alt-H><Snap><Esc>");
-    CHECK(t_snap_has("Manual") && t_snap_has("About DX"), "the Help menu: Manual and About DX");
+    CHECK(t_snap_has("Manual") && t_snap_has("The Learner") && t_snap_has("About DX"), "the Help menu: Manual, The Learner and About DX");
+    {   /* The Learner: Alt+L, over DX, with the lesson of the folder DX is in */
+        FILE *lf = fopen("LESSON.MD", "wb");
+        if (lf) {
+            fputs("# Reading bytes\n\n## Idea: One\n\nfirst words\n\n## Two\n\nsecond words\n", lf);
+            fclose(lf);
+        }
+        t_reset();
+        run(p, "<Alt-L><Snap><Right><Esc>");
+        CHECK(t_snap_has(" Reading bytes ") && t_snap_has("Idea") && t_snap_has("first words") && t_snap_has(" 1/2 "),
+              "Alt+L: the Learner, with the folder's lesson");
+        t_reset();
+        run(p, "<Alt-H>l<Snap>c<Snap><Esc><Alt-L>");
+        CHECK(t_snap_has("This project") && t_snap_has("Its lesson"), "Help > The Learner: the place kept, and C shows the list");
+        remove("LESSON.MD");
+        remove("LESSON.PLC");
+        dl_tk_done();
+    }
     t_reset();
     run(p, "<Alt-H>a<Snap>\n");
     CHECK(t_snap_has(" About DX ") && t_snap_has("DX " DX_VERSION ", the DOSDev file inspector"), "Help > About DX: its name and version");
