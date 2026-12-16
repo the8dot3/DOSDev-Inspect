@@ -3,7 +3,7 @@
 #ifndef DX_H
 #define DX_H
 
-#define DX_VERSION "0.5.0"
+#define DX_VERSION "0.5.1"
 
 /* ==== the file (FILE.C) =========================================================== */
 /* DX keeps one file open, for reading only, and one piece of it in
